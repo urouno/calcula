@@ -18,7 +18,7 @@
   --press: brightness(1.45);
   --top-off: 14px;
   --side: 10px;     /* margen lateral del teclado */
-  --gap: 14px; --kw: 80px; --kh: 80px; --sw: 80px; --sh: 44px; --sgap: 10px;
+  --gap: 14px; --rgap: 14px; --kw: 80px; --kh: 80px; --kf: 80px; --sw: 80px; --sh: 44px; --sgap: 10px;
   color-scheme: dark;
 }
 :root[data-theme=light] {
@@ -130,6 +130,17 @@ sup { font-size: .62em; line-height: 0; }
 /* Teclado */
 #pad { flex: none; touch-action: none; display: flex; flex-direction: column; align-items: center; gap: var(--sgap); padding: 0 var(--side) 14px; }
 :root.land .expr { font-size: 18px; }
+/* Vertical en pantallas bajas */
+:root.tight #top { height: 44px; margin-top: 4px; }
+:root.tight #pad { padding-bottom: 8px; }
+:root.tight #strip { gap: 6px; padding-bottom: 8px; }
+:root.tight .seg button, :root.tight .chip { height: 28px; }
+:root.tight .frow { padding: 3px 0; }
+:root.tight .info { line-height: 1.3; }
+:root.tight .lbl { margin-top: 4px; }
+:root.tight .expr { font-size: 20px; }
+:root.tight .uchip { height: 28px; }
+:root.tight .swap { width: 28px; height: 28px; }
 :root.land #pad { flex-direction: row; align-items: stretch; justify-content: center; gap: var(--gap); padding-bottom: 8px; }
 /* Horizontal en dos columnas (Unidades, IVA, Porcentajes, Fechas, Monedas) */
 :root.split body { display: grid; grid-template-columns: minmax(0, 1fr) var(--rcol, 50%); grid-template-rows: auto auto minmax(0, 1fr); grid-template-areas: "top top" "disp strip" "disp pad"; }
@@ -141,16 +152,16 @@ sup { font-size: .62em; line-height: 0; }
 :root.land .info { line-height: 1.35; }
 :root.land #strip { gap: 6px; padding-bottom: 8px; }
 :root.land .seg button, :root.land .chip { height: 28px; }
-#keys { display: grid; grid-template-columns: repeat(4, var(--kw)); grid-auto-rows: var(--kh); gap: var(--gap); }
+#keys { display: grid; grid-template-columns: repeat(4, var(--kw)); grid-auto-rows: var(--kh); gap: var(--rgap) var(--gap); }
 #sci { display: grid; grid-template-columns: repeat(4, var(--sw)); grid-auto-rows: var(--sh); gap: var(--sgap) var(--gap); }
 #sci[hidden] { display: none; }
 .k, .sk { display: grid; place-items: center; border-radius: 999px; transition: background-color .3s, color .3s, filter .08s; font-variant-numeric: tabular-nums; }
-.k { font-size: calc(var(--kh) * .43); font-weight: 400; }
-.k.num { background: var(--num); color: var(--num-ink); font-size: calc(var(--kh) * .45); }
-.k.fn { background: var(--fn); color: var(--fn-ink); font-size: calc(var(--kh) * .36); font-weight: 500; }
-.k.op { background: var(--op); color: var(--op-ink); font-size: calc(var(--kh) * .5); }
+.k { font-size: calc(var(--kf) * .43); font-weight: 400; }
+.k.num { background: var(--num); color: var(--num-ink); font-size: calc(var(--kf) * .45); }
+.k.fn { background: var(--fn); color: var(--fn-ink); font-size: calc(var(--kf) * .36); font-weight: 500; }
+.k.op { background: var(--op); color: var(--op-ink); font-size: calc(var(--kf) * .5); }
 .k.op.on { background: var(--on-bg); color: var(--op); box-shadow: inset 0 0 0 1.5px var(--op); transition: none; }
-.k svg.i { width: calc(var(--kh) * .38); height: calc(var(--kh) * .38); stroke-width: 1.5; }
+.k svg.i { width: calc(var(--kf) * .38); height: calc(var(--kf) * .38); stroke-width: 1.5; }
 .k:active, .k.pr, .sk:active, .sk.pr { filter: var(--press); transition: none; }
 .k:disabled, .sk:disabled { opacity: .32; filter: none; cursor: default; }
 .sk { background: var(--soft2); color: var(--ink); font-size: min(calc(var(--sh) * .42), 17px); }

@@ -42,7 +42,7 @@ Es una app web (PWA). Funciona sin conexión, guarda el historial en el disposit
 
 - Tipografía: la del sistema (San Francisco en Apple). Resultado en peso 300, que se reduce solo para que no se desborde.
 - Componentes: tecla circular (`.k`), tecla científica (`.sk`), fila de campo (`.frow`), fila de conversión (`.crow`), control segmentado (`.seg`), chip (`.chip`), hoja inferior (`.sheet`), aviso (`#toast`).
-- Retícula del teclado: 4 columnas fijas; el tamaño de las teclas se calcula según la pantalla y el modo.
+- Retícula del teclado: 4 columnas fijas que ocupan todo el ancho. La altura de las teclas se calcula según la pantalla y el modo: si falta espacio vertical se achatan (cápsulas) y las filas se juntan, y si aun así el contenido no cabe se reducen las cifras grandes. La pantalla nunca hace scroll; solo el historial.
 
 ## Archivos
 

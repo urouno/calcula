@@ -903,7 +903,7 @@ function convEq(mode, m, ids, conv, fin, fout) {
 const upick = m => m.pick[m.cat] || UNITS[m.cat].def;
 const uName = (m, id) => (UNITS[m.cat].u.find(x => x[0] === id) || [id, id])[1];
 V.units = {
-  minDisp: 215,
+  minDisp: 240,
   ucv: m => (v, a, b) => uconv(m.cat, v, a, b),
   disp(m) { return convView(m, upick(m), id => uName(m, id), id => id, this.ucv(m), n => fmt(n)); },
   strip(m) { return `<div class="chips"><button class="chip" data-act="cat">${esc(UNITS[m.cat].n)}${IC.chev}</button></div>`; },
@@ -947,7 +947,7 @@ function relAge(ms) {
   return `hace ${Math.round(h / 24)} días`;
 }
 V.cur = {
-  minDisp: 215,
+  minDisp: 240,
   disp(m) { return convView(m, [m.from, m.to], c => c, c => curName(c), ccv, (n, c) => fmtMoney(n, c)); },
   strip() { const r = rateLine(); return `<button class="chip wide${r.warn ? ' warn' : ''}" data-act="rate">${esc(r.t)}</button>`; },
   click(a, b, m) {
@@ -1303,7 +1303,7 @@ padInput(sciEl, '[data-s]', b => { hap(); hidePop(); sciPress(b.dataset.s); afte
 /* ================= Renderizado y distribución ================= */
 const root = document.documentElement, disp = $('#display'), strip = $('#strip');
 const topEl = $('#top');
-let land = false, enter = false;
+let land = false, tight = false, enter = false;
 let lastMode = '', lastDisp = '', lastStrip = null, stripH = 0, metrics = null, split = false, rcol = 0;
 function sciOn() { return S.mode === 'sci' || (S.mode === 'basic' && land); }
 // Solo se toca el DOM que cambió: menos trabajo por pulsación
@@ -1335,7 +1335,8 @@ function measure() {
   metrics = {
     sT, sB: parseFloat(cs.paddingBottom) || 0, sL: parseFloat(cs.paddingLeft) || 0, sR: parseFloat(cs.paddingRight) || 0,
     topH: topEl.getBoundingClientRect().bottom - sT,
-    side: parseFloat(getComputedStyle($('#pad')).paddingLeft) || 0
+    side: parseFloat(getComputedStyle($('#pad')).paddingLeft) || 0,
+    padB: parseFloat(getComputedStyle($('#pad')).paddingBottom) || 0
   };
 }
 function layout(stripChanged) {
@@ -1347,7 +1348,10 @@ function layout(stripChanged) {
   const sp = land && (V[S.mode].minDisp || 0) >= 150;
   if (sp !== split) { split = sp; root.classList.toggle('split', split); metrics = null; }
   if (!metrics || !lastLay) { measure(); stripChanged = true; }
-  const { sT, sB, sL, sR, topH, side } = metrics;
+  // Pantallas bajas en vertical (iPhone SE en Safari, teléfonos pequeños): márgenes y filas más compactos
+  const tg = !land && vh - metrics.sT - metrics.sB < 600;
+  if (tg !== tight) { tight = tg; root.classList.toggle('tight', tight); measure(); stripChanged = true; }
+  const { sT, sB, sL, sR, topH, side, padB } = metrics;
   const W = vw - sL - sR - 2 * side, Hh = vh - sT - sB;
   const on = sciOn();
   if (sciEl.hidden !== !on) sciEl.hidden = !on;
@@ -1356,16 +1360,21 @@ function layout(stripChanged) {
     if (rc !== rcol) { rcol = rc; root.style.setProperty('--rcol', rc + 'px'); stripChanged = true; }
   }
   if (stripChanged) stripH = lastStrip ? strip.offsetHeight : 0;
-  let kw, kh, gap, sw, shh, sg;
+  let kw, kh, gap, rg, sw, shh, sg;
   if (!land) {
+    // Las teclas ocupan siempre todo el ancho. Si falta altura se achatan (cápsulas) y las filas
+    // se juntan, en vez de encogerse como círculos pequeños y empujar el contenido a un scroll.
     gap = Math.round(Math.max(9, Math.min(W * 0.03, 14)));
-    sg = Math.round(gap * 0.7);
-    const free = Hh - topH - stripH - (V[S.mode].minDisp || 130) - 14;
-    let b = on ? (free - 4 * gap - 4 * sg) / (5 + 4 * 0.56) : (free - 4 * gap) / 5;
-    b = Math.max(42, Math.min(b, (W - 3 * gap) / 4, 100));
-    kw = kh = b; sw = b; shh = Math.max(30, b * 0.56);
+    kw = Math.min((W - 3 * gap) / 4, 100);
+    const free = Hh - topH - stripH - (V[S.mode].minDisp || 130) * (tight ? 0.85 : 1) - padB;
+    const rowsH = (r, s) => on ? (free - 4 * r - 4 * s) / (5 + 4 * 0.56) : (free - 4 * r) / 5;
+    rg = gap; sg = Math.round(gap * 0.7);
+    kh = rowsH(rg, sg);
+    if (kh < kw) { rg = sg = Math.max(6, Math.round(gap * 0.6)); kh = rowsH(rg, sg); }
+    kh = Math.max(tight ? 34 : 38, Math.min(kh, kw));
+    sw = kw; shh = Math.max(28, Math.min(kh * 0.56, 52));
   } else {
-    gap = 8; sg = 8;
+    gap = rg = 8; sg = 8;
     if (split) {
       kh = Math.max(22, Math.min(64, (Hh - topH - stripH - 8 - 4 * gap) / 5));
       kw = Math.min((W / 2 - 3 * gap) / 4, kh * 2.2);
@@ -1377,12 +1386,14 @@ function layout(stripChanged) {
     }
     sw = kw; shh = (5 * kh + 4 * gap - 3 * sg) / 4;
   }
-  const key = [kw, kh, gap, sw, shh, sg].map(x => x.toFixed(1)).join() + on + split + rcol;
+  const key = [kw, kh, gap, rg, sw, shh, sg].map(x => x.toFixed(1)).join() + on + split + rcol;
   if (key === lastLay) return false;
   lastLay = key;
   const st = root.style;
   st.setProperty('--kw', kw.toFixed(1) + 'px'); st.setProperty('--kh', kh.toFixed(1) + 'px');
-  st.setProperty('--gap', gap + 'px'); st.setProperty('--sw', sw.toFixed(1) + 'px');
+  // Tamaño de referencia para el texto: en teclas achatadas el número crece un poco más que la altura
+  st.setProperty('--kf', Math.min(kh * 1.2, kw).toFixed(1) + 'px');
+  st.setProperty('--gap', gap + 'px'); st.setProperty('--rgap', rg + 'px'); st.setProperty('--sw', sw.toFixed(1) + 'px');
   st.setProperty('--sh', shh.toFixed(1) + 'px'); st.setProperty('--sgap', sg + 'px');
   return true;
 }
@@ -1399,7 +1410,7 @@ function fitAll() {
   const mx = els.map(el => {
     let max = el.dataset.max === 'M' ? mm : +el.dataset.max;
     if (el.classList.contains('big') || (el.classList.contains('main') && el.dataset.max !== 'M')) max = Math.min(max, mm);
-    if (land && el.classList.contains('expr')) max = Math.min(max, 18);
+    if ((land || tight) && el.classList.contains('expr')) max = Math.min(max, land ? 18 : 20);
     el.style.fontSize = max + 'px';
     return max;
   });
@@ -1409,6 +1420,18 @@ function fitAll() {
     if (sw > w + 1) el.style.fontSize = Math.max(14, Math.floor(mx[i] * w / sw * 0.98)) + 'px';
     if (el.classList.contains('expr')) el.scrollLeft = 1e6;
   });
+  // Alto: si el contenido no cabe, se reducen las cifras grandes. La pantalla nunca hace scroll.
+  const big = els.filter(el => el.classList.contains('main') || el.classList.contains('big'));
+  for (let it = 0; it < 3; it++) {
+    const over = disp.scrollHeight - disp.clientHeight;
+    if (over <= 0) break;
+    const hs = big.reduce((s, el) => s + el.offsetHeight, 0);
+    if (!hs) break;
+    const f = Math.max(0.4, (hs - over - 1) / hs);
+    let ch = false;
+    big.forEach(el => { const fs = parseFloat(el.style.fontSize), n = Math.max(20, Math.floor(fs * f)); if (n < fs) { el.style.fontSize = n + 'px'; ch = true; } });
+    if (!ch) break;
+  }
 }
 let rzT = 0;
 window.addEventListener('resize', () => { cancelAnimationFrame(rzT); rzT = requestAnimationFrame(() => { lastLay = ''; render(); }); });
