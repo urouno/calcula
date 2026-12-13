@@ -51,3 +51,20 @@ Es una app web (PWA). Funciona sin conexión, guarda el historial en el disposit
 - `app.js`: motor de cálculo, modos, historial e interacción
 - `sw.js`: funcionamiento sin conexión
 - `manifest.webmanifest` e `icons/`: instalación como app
+- `tests/`: pruebas automáticas (no forman parte de la app)
+
+## Pruebas
+
+Requieren Node y Playwright con Chromium. En la carpeta del proyecto:
+
+```bash
+python3 -m http.server 8765
+```
+
+```bash
+node tests/stress.cjs && node tests/flows.cjs && node tests/robust.cjs
+```
+
+- `stress.cjs`: operaciones de todos los modos con resultados conocidos, comprobación exacta de lo que se ve, 1 500 operaciones aleatorias comparadas con una evaluación independiente y 20 000 pulsaciones aleatorias buscando errores, en formato de México y de España.
+- `flows.cjs`: historial, recarga, pegar, IVA, porcentajes, fechas y monedas.
+- `robust.cjs`: la app debe abrir aunque los datos guardados estén dañados.

@@ -15,20 +15,30 @@ const LOC = (() => { try { return new Intl.NumberFormat(navigator.language || 'e
 const DEC = (() => { try { return new Intl.NumberFormat(LOC).formatToParts(1.5).find(p => p.type === 'decimal').value; } catch { return '.'; } })();
 const nfc = {};
 const nf = (min, max) => nfc[min + '_' + max] || (nfc[min + '_' + max] = new Intl.NumberFormat(LOC, { minimumFractionDigits: min, maximumFractionDigits: max }));
-const clean = n => +(+n).toPrecision(15);
+// Redondea a 15 cifras y elimina restos de coma flotante (p. ej. 99999,9999999999 → 100000)
+function clean(n) {
+  n = +n;
+  if (!isFinite(n) || n === 0) return n;
+  const r = +n.toPrecision(15);
+  if (Number.isInteger(r)) return r;
+  const s = +r.toPrecision(12);
+  return Math.abs(r - s) <= Math.abs(r) * 1e-14 ? s : r;
+}
 
 /* Formato de números */
 function fmt(x, max = 10, min = 0) {
   if (x == null || !isFinite(x)) return 'Error';
+  x = clean(x);
   if (Object.is(x, -0)) x = 0;
   const a = Math.abs(x);
   if (a >= 1e15 || (a > 0 && a < 1e-9)) {
     const [m, e] = x.toExponential(9).split('e');
     return fmt(+m) + 'e' + (+e < 0 ? '−' + (-e) : +e);
   }
-  return nf(min, Math.max(min, max)).format(+x.toPrecision(12)).replace('-', '−');
+  return nf(min, Math.max(min, max)).format(x).replace('-', '−');
 }
 const fmtInt = n => nf(0, 0).format(n);
+const fmt2 = n => (n !== 0 && Math.abs(n) < 0.01) ? fmt(n, 8) : fmt(n, 2, 2);
 const money = n => (n < 0 ? '−' : '') + '$' + nf(2, 2).format(Math.abs(n));
 const round2 = n => Math.sign(n) * Math.round(Math.abs(n) * 100 + 1e-7) / 100;
 
@@ -97,6 +107,7 @@ function parseNum(s) {
   if (hasUnit(s)) return { n: durSec(s), d: true };
   const n = parseFloat(s);
   if (isNaN(n)) fail('Número incompleto');
+  if (!isFinite(n)) fail('Número demasiado grande');
   return { n, d: false };
 }
 const parseSafe = s => { try { return parseNum(s); } catch { return { n: 0, d: false }; } };
@@ -291,11 +302,28 @@ function exprText(t) {
 }
 
 /* ================= Entrada editable ================= */
+// Valida una pieza guardada de la expresión (datos de localStorage)
+const POSTS = ['%', '!', '²', '³', '⁻¹'], CSTS = ['π', 'e', 'rand'];
+function okTok(x) {
+  if (!x || typeof x !== 'object') return false;
+  switch (x.k) {
+    case 'num': return typeof x.s === 'string' && /^-?[\d.]*(e[-+]?\d*)?$|^-?[\d.dhms]+$/.test(x.s);
+    case 'op': return !!OPS[x.s];
+    case 'fn': return !!FNL[x.s];
+    case 'post': return POSTS.includes(x.s);
+    case 'const': return CSTS.includes(x.s) && (x.s !== 'rand' || typeof x.v === 'number');
+    case 'lp': case 'rp': return true;
+  }
+  return false;
+}
 class Entry {
-  constructor(o = {}, kind = 'basic', max = 15) {
-    this.t = (o.t || []).map(x => ({ ...x }));
-    this.done = !!o.done; this.res = o.res || null; this.rep = o.rep || null;
-    this.dx = o.dx || ''; this.err = null; this.kind = kind; this.max = max; this.opts = {};
+  constructor(o, kind = 'basic', max = 15) {
+    if (!o || typeof o !== 'object') o = {};
+    this.t = Array.isArray(o.t) ? o.t.filter(okTok).map(x => ({ ...x })) : [];
+    const okV = v => v && typeof v === 'object' && typeof v.n === 'number' && isFinite(v.n);
+    this.res = okV(o.res) ? o.res : null; this.done = !!o.done && !!this.res;
+    this.rep = o.rep && typeof o.rep === 'object' && OPS[o.rep.o] && typeof o.rep.s === 'string' ? o.rep : null;
+    this.dx = typeof o.dx === 'string' ? o.dx : ''; this.err = null; this.kind = kind; this.max = max; this.opts = {};
   }
   toJSON() { return { t: this.t, done: this.done, res: this.res, rep: this.rep, dx: this.dx }; }
   get L() { return this.t[this.t.length - 1]; }
@@ -303,6 +331,22 @@ class Entry {
   fromResult() { const r = this.res; this.fresh(); if (r) this.t.push({ k: 'num', s: numStr(r), r: 1 }); }
   seg(s) { const m = s.match(/[^dhmse]*$/); return m ? m[0] : s; }
   clearLabel() { return this.t.length && !this.done && !this.err ? 'C' : 'AC'; }
+  // Índice donde empieza el último operando (número, constante o grupo entre paréntesis, con sus sufijos)
+  opStart() {
+    const t = this.t;
+    let i = t.length - 1;
+    while (i >= 0 && t[i].k === 'post') i--;
+    if (i < 0) return -1;
+    const x = t[i];
+    if (x.k === 'const' || (x.k === 'num' && x.s !== '-')) return i;
+    if (x.k !== 'rp') return -1;
+    for (let d = 0; i >= 0; i--) {
+      if (t[i].k === 'rp') d++;
+      else if (t[i].k === 'lp' && --d === 0) break;
+    }
+    if (i < 0) return -1;
+    return i > 0 && t[i - 1].k === 'fn' ? i - 1 : i;
+  }
   digit(d) {
     if (this.done || this.err) this.fresh();
     const L = this.L;
@@ -310,6 +354,7 @@ class Entry {
     if (L && L.k === 'num') {
       const sg = this.seg(L.s);
       if (sg.replace(/\D/g, '').length >= this.max) { toast(`Máximo ${this.max} dígitos`); return; }
+      if (/e-?\d{3}$/.test(L.s) && !hasUnit(L.s)) { toast('Máximo 3 dígitos en el exponente'); return; }
       if (sg === '0' || sg === '-0') L.s = L.s.slice(0, -1) + d;
       else L.s += d;
     } else this.t.push({ k: 'num', s: d });
@@ -327,10 +372,10 @@ class Entry {
   setNum(s) {
     if (this.done || this.err) this.fresh();
     const L = this.L;
-    if (L && L.k === 'num') { L.s = s; delete L.r; } else this.t.push({ k: 'num', s });
+    if (L && L.k === 'num') { L.s = s; delete L.r; delete L.x; } else this.t.push({ k: 'num', s });
   }
   op(o) {
-    this.err = null;
+    if (this.err) this.fresh();
     if (this.done) this.fromResult();
     const L = this.L;
     if (L && L.k === 'num' && L.s === '-') return;
@@ -357,12 +402,20 @@ class Entry {
     if (this.done && this.res) { this.res = { ...this.res, n: -this.res.n }; this.dx = ''; return; }
     const L = this.L;
     if (L && L.k === 'num') {
-      if (/e-?\d*$/.test(L.s) && !hasUnit(L.s)) { L.s = L.s.replace(/e(-?)/, (m, g) => g ? 'e' : 'e-'); return; }
+      // Solo mientras se escribe el exponente (tras EE) el ± cambia su signo
+      if (L.x && !L.r && /e-?\d*$/.test(L.s)) { L.s = L.s.replace(/e(-?)/, (m, g) => g ? 'e' : 'e-'); return; }
       L.s = L.s[0] === '-' ? L.s.slice(1) : '-' + L.s;
       if (L.s === '') this.t.pop();
       return;
     }
-    if (!L || L.k === 'op' || L.k === 'lp') this.t.push({ k: 'num', s: '-' });
+    if (!L || L.k === 'op' || L.k === 'lp') { this.t.push({ k: 'num', s: '-' }); return; }
+    // Constante, paréntesis o sufijo: se antepone (o se quita) un signo menos
+    const j = this.opStart();
+    if (j < 0) return;
+    const t = this.t, P = t[j - 1], Q = t[j - 2];
+    if (P && P.k === 'op' && P.s === '-' && (!Q || Q.k === 'op' || Q.k === 'lp')) t.splice(j - 1, 1);
+    else if (!P || P.k === 'op' || P.k === 'lp') t.splice(j, 0, { k: 'op', s: '-' });
+    else t.splice(j, 0, { k: 'op', s: '*' }, { k: 'op', s: '-' });
   }
   pct() {
     if (this.done && this.res) { this.res = { ...this.res, n: clean(this.res.n / 100) }; this.dx = ''; return; }
@@ -402,19 +455,19 @@ class Entry {
     if (open > 0 && isOperand(this.L)) this.t.push({ k: 'rp' });
   }
   fn(f) {
-    this.err = null;
+    if (this.err) this.fresh();
     if (this.done && this.res) this.fromResult();
-    const L = this.L;
-    if (L && L.k === 'num' && L.s !== '-') {
-      const n = this.t.pop();
-      n.s = n.s.replace(/e[-+]?$/, '');
-      this.t.push({ k: 'fn', s: f }, { k: 'lp' }, n, { k: 'rp' });
+    const j = this.opStart();
+    if (j >= 0) {
+      const g = this.t.splice(j), L = g[g.length - 1];
+      if (L.k === 'num') L.s = L.s.replace(/e[-+]?$/, '');
+      this.t.push({ k: 'fn', s: f }, { k: 'lp' }, ...g, { k: 'rp' });
       return;
     }
     this.t.push({ k: 'fn', s: f }, { k: 'lp' });
   }
   post(p) {
-    this.err = null;
+    if (this.err) this.fresh();
     if (this.done && this.res) this.fromResult();
     if (isOperand(this.L)) this.t.push({ k: 'post', s: p });
   }
@@ -427,7 +480,7 @@ class Entry {
   ee() {
     if (this.done) this.fromResult();
     const L = this.L;
-    if (L && L.k === 'num' && !hasUnit(L.s) && !L.s.includes('e') && L.s !== '-') { delete L.r; L.s = L.s.replace(/\.$/, '') + 'e'; }
+    if (L && L.k === 'num' && !hasUnit(L.s) && !L.s.includes('e') && L.s !== '-') { delete L.r; L.s = L.s.replace(/\.$/, '') + 'e'; L.x = 1; }
   }
   unit(u) {
     this.err = null;
@@ -592,6 +645,7 @@ function fmtMoney(n, c) {
   return fmt(n, d, d);
 }
 let R = store.get('calc.rates', null);
+if (!(R && typeof R === 'object' && R.rates && typeof R.rates === 'object' && isFinite(R.t) && isFinite(R.f))) R = null;
 let rState = '';
 async function getJSON(url) {
   const ac = typeof AbortController !== 'undefined' ? new AbortController() : null;
@@ -630,11 +684,13 @@ function rate(a, b) {
 const fmtRate = r => fmt(r, r >= 100 ? 2 : 6);
 
 /* ================= Datos: fechas ================= */
-const dn = s => { const [y, m, d] = s.split('-').map(Number); return Date.UTC(y, m - 1, d) / 864e5; };
+// Date.UTC trata los años 0–99 como 1900–1999; esta versión respeta el año tal cual
+const utc = (y, m, d) => { const t = new Date(0); t.setUTCFullYear(y, m, d); return t.getTime() / 864e5; };
+const dn = s => { const [y, m, d] = s.split('-').map(Number); return utc(y, m - 1, d); };
 const fromDn = n => new Date(n * 864e5);
 const isoOf = n => { const d = fromDn(n); return `${String(d.getUTCFullYear()).padStart(4, '0')}-${pad2(d.getUTCMonth() + 1)}-${pad2(d.getUTCDate())}`; };
 const todayIso = () => { const d = new Date(); return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`; };
-const dim = (y, m) => new Date(Date.UTC(y, m + 1, 0)).getUTCDate();
+const dim = (y, m) => fromDn(utc(y, m + 1, 0)).getUTCDate();
 const wday = n => mod(n + 4, 7);
 const DFS = new Intl.DateTimeFormat(LOC, { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
 const DFL = new Intl.DateTimeFormat(LOC, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
@@ -643,7 +699,7 @@ const fdateLong = n => { const s = DFL.format(fromDn(n)); return s[0].toUpperCas
 function addMonths(n, k) {
   const d = fromDn(n), y = d.getUTCFullYear(), m = d.getUTCMonth() + k;
   const ny = y + Math.floor(m / 12), nm = mod(m, 12);
-  return Date.UTC(ny, nm, Math.min(d.getUTCDate(), dim(ny, nm))) / 864e5;
+  return utc(ny, nm, Math.min(d.getUTCDate(), dim(ny, nm)));
 }
 function ymd(a, b) {
   const A = fromDn(a), B = fromDn(b);
@@ -653,9 +709,9 @@ function ymd(a, b) {
 }
 const plural = (n, s, p) => `${fmtInt(n)} ${n === 1 ? s : p}`;
 function mxHolidays(y) {
-  const nthMon = (m, k) => { const f = Date.UTC(y, m, 1) / 864e5; return f + mod(1 - wday(f), 7) + 7 * (k - 1); };
-  const L = [Date.UTC(y, 0, 1) / 864e5, nthMon(1, 1), nthMon(2, 3), Date.UTC(y, 4, 1) / 864e5, Date.UTC(y, 8, 16) / 864e5, nthMon(10, 3), Date.UTC(y, 11, 25) / 864e5];
-  if (y >= 2024 && (y - 2024) % 6 === 0) L.push(Date.UTC(y, 9, 1) / 864e5);
+  const nthMon = (m, k) => { const f = utc(y, m, 1); return f + mod(1 - wday(f), 7) + 7 * (k - 1); };
+  const L = [utc(y, 0, 1), nthMon(1, 1), nthMon(2, 3), utc(y, 4, 1), utc(y, 8, 16), nthMon(10, 3), utc(y, 11, 25)];
+  if (y >= 2024 && (y - 2024) % 6 === 0) L.push(utc(y, 9, 1));
   return L.map(isoOf);
 }
 const MIN_DN = dn('0001-01-01'), MAX_DN = dn('9999-12-31');
@@ -684,15 +740,46 @@ const DEF = () => {
     }
   };
 };
-let S = (() => {
-  const d = DEF(), s = store.get('calc.state', null);
-  if (!s || typeof s !== 'object') return d;
-  const o = { ...d, ...s, m: { ...d.m } };
-  for (const k of Object.keys(d.m)) o.m[k] = { ...d.m[k], ...((s.m && s.m[k]) || {}) };
-  if (!MODES[o.mode]) o.mode = 'basic';
-  if (!Array.isArray(o.fav)) o.fav = d.fav;
+// Copia de los valores guardados que tienen el mismo tipo que el valor por defecto
+function sane(d, s) {
+  const o = { ...d };
+  if (!s || typeof s !== 'object' || Array.isArray(s)) return o;
+  for (const k of Object.keys(d)) {
+    const dv = d[k], sv = s[k];
+    if (sv == null) continue;
+    if (Array.isArray(dv) ? Array.isArray(sv) : (typeof sv === typeof dv && !Array.isArray(sv))) o[k] = sv;
+  }
   return o;
-})();
+}
+function loadState() {
+  const d = DEF(), s = store.get('calc.state', null);
+  if (!s || typeof s !== 'object' || Array.isArray(s)) return d;
+  const o = sane(d, s);
+  o.m = {};
+  for (const k of Object.keys(d.m)) o.m[k] = sane(d.m[k], s.m && s.m[k]);
+  if (!MODES[o.mode]) o.mode = 'basic';
+  if (!['auto', 'light', 'dark'].includes(o.theme)) o.theme = 'auto';
+  o.fav = o.fav.filter(x => MODES[x]);
+  const M = o.m, one = (v, list, def) => list.includes(v) ? v : def, ISO = /^\d{4}-\d{2}-\d{2}$/;
+  for (const k of ['act']) for (const md of ['units', 'iva', 'pct', 'cur']) M[md][k] = M[md][k] === 1 ? 1 : 0;
+  if (!UNITS[M.units.cat]) M.units.cat = 'length';
+  for (const [c, p] of Object.entries(M.units.pick)) {
+    if (!UNITS[c] || !Array.isArray(p) || p.length !== 2 || !p.every(id => UNITS[c].u.some(u => u[0] === id))) delete M.units.pick[c];
+  }
+  M.iva.op = one(M.iva.op, ['add', 'rev', 'only'], 'add');
+  if (!(M.iva.rate >= 0 && M.iva.rate <= 100)) M.iva.rate = 16;
+  M.time.fmt = one(M.time.fmt, ['norm', 'clock', 'min', 'sec', 'hrs', 'day'], 'norm');
+  const D = M.date;
+  for (const f of ['a', 'b', 'base']) if (!ISO.test(D[f]) || !isFinite(dn(D[f]))) D[f] = d.m.date[f];
+  D.sub = one(D.sub, ['diff', 'add'], 'diff');
+  D.unit = one(D.unit, ['d', 'wd', 'w', 'm', 'y'], 'd');
+  D.sign = D.sign < 0 ? -1 : 1;
+  D.hol = D.hol.filter(h => typeof h === 'string' && ISO.test(h));
+  for (const f of ['from', 'to']) if (!/^[A-Z]{3}$/.test(M.cur[f])) M.cur[f] = d.m.cur[f];
+  for (const [k, v] of Object.entries(M.cur.manual)) if (!(typeof v === 'number' && v > 0 && isFinite(v))) delete M.cur.manual[k];
+  return o;
+}
+let S = loadState();
 function hyd() {
   const m = S.m;
   m.basic.e = new Entry(m.basic.e, 'basic');
@@ -707,9 +794,9 @@ function hyd() {
   m.cur.e = new Entry(m.cur.e, 'basic');
   m.sci.e.opts = m.basic.e.opts = { deg: m.sci.deg };
 }
-hyd();
+try { hyd(); } catch { S = DEF(); hyd(); }
 let H = store.get('calc.hist', []);
-if (!Array.isArray(H)) H = [];
+H = Array.isArray(H) ? H.filter(h => h && typeof h === 'object' && typeof h.id === 'string' && MODES[h.m] && typeof h.x === 'string' && typeof h.r === 'string' && isFinite(new Date(h.ts))) : [];
 let svT;
 function save(now) {
   clearTimeout(svT);
@@ -953,7 +1040,7 @@ V.pct = {
     let k = { op };
     if (a == null || b == null) k.big = '—';
     else {
-      try { Object.assign(k, op.c(a, b)); k.big = k.pct ? fmt(k.r, 2) + ' %' : fmt(k.r, 2, 2); }
+      try { Object.assign(k, op.c(a, b)); k.big = k.pct ? (k.r !== 0 && Math.abs(k.r) < 0.01 ? fmt(k.r, 8) : fmt(k.r, 2)) + ' %' : fmt2(k.r); }
       catch (x) { k.big = '—'; k.err = x.message; }
     }
     return k;
@@ -962,7 +1049,7 @@ V.pct = {
     const k = this.calc(m), op = k.op;
     CP = k.big;
     const f = (i, e) => field('fld', i, op.f[i], fieldVal(e) + (op.u[i] === '%' ? ' %' : ''), m.act === i);
-    return dw(f(0, m.a) + f(1, m.b) + (k.info || []).map(([l, v]) => info(l, fmt(v, 2, 2))).join('') +
+    return dw(f(0, m.a) + f(1, m.b) + (k.info || []).map(([l, v]) => info(l, fmt2(v))).join('') +
       (k.err ? `<div class="info warn">${esc(k.err)}</div>` : '') + lbl(k.lab || op.n) + line('main', k.big, 64, ' data-copy'));
   },
   strip(m) { const op = PCT.find(o => o.id === m.op) || PCT[0]; return `<div class="chips"><button class="chip" data-act="op">${esc(op.n)}${IC.chev}</button></div>`; },
@@ -986,6 +1073,16 @@ const DUNITS = [['d', 'Días'], ['wd', 'Hábiles'], ['w', 'Semanas'], ['m', 'Mes
 const DUN = { d: ['día', 'días'], wd: ['día hábil', 'días hábiles'], w: ['semana', 'semanas'], m: ['mes', 'meses'], y: ['año', 'años'] };
 const holSet = m => new Set((m.hol || []).map(dn));
 const isWork = (n, hs) => { const w = wday(n); return w !== 0 && w !== 6 && !hs.has(n); };
+// Días laborables en [a, b) sin recorrer día por día
+function workdays(a, b, hs) {
+  if (b <= a) return { w: 0, hx: 0 };
+  const full = Math.floor((b - a) / 7);
+  let w = full * 5;
+  for (let n = a + full * 7; n < b; n++) { const x = wday(n); if (x !== 0 && x !== 6) w++; }
+  let hx = 0;
+  for (const h of hs) { const x = wday(h); if (h >= a && h < b && x !== 0 && x !== 6) hx++; }
+  return { w: w - hx, hx };
+}
 function dateAdd(m, base, k) {
   let r;
   switch (m.unit) {
@@ -1005,7 +1102,7 @@ function dateAdd(m, base, k) {
   return r;
 }
 V.date = {
-  minDisp: 250,
+  minDisp: 264,
   calc(m) {
     if (m.sub === 'diff') {
       let a = dn(m.a), b = dn(m.b);
@@ -1014,8 +1111,7 @@ V.date = {
       const end = b + (m.incEnd ? 1 : 0), days = end - a;
       const [y, mo, d] = ymd(a, end);
       const hs = holSet(m);
-      let w = 0, hx = 0;
-      for (let n = a; n < end; n++) { const wd = wday(n); if (wd === 0 || wd === 6) continue; if (hs.has(n)) { hx++; continue; } w++; }
+      const { w, hx } = workdays(a, end, hs);
       const parts = [];
       if (y) parts.push(plural(y, 'año', 'años'));
       if (mo) parts.push(plural(mo, 'mes', 'meses'));
@@ -1109,6 +1205,7 @@ function act() {
   if (md === 'date') return m.sub === 'add' ? m.e : null;
   return m.e;
 }
+let lastSci = '';
 function renderKeys() {
   const md = S.mode, m = S.m[md], e = act(), v = V[md];
   for (const b of keysEl.children) {
@@ -1121,7 +1218,9 @@ function renderKeys() {
     b.classList.toggle('on', !!on);
     b.disabled = !!dis;
   }
-  const sec = S.m.sci.second;
+  const sec = S.m.sci.second, sk = sec + '|' + S.m.sci.deg;
+  if (sk === lastSci) return;
+  lastSci = sk;
   sciEl.innerHTML = SCIK.map(([k, a, s]) => {
     const l = k === 'deg' ? (S.m.sci.deg ? 'Deg' : 'Rad') : (sec ? s : a);
     return `<button class="sk${(k === '2nd' && sec) ? ' on' : ''}" data-s="${k}" aria-label="${SCILAB[k]}"><span>${l}</span></button>`;
@@ -1168,81 +1267,136 @@ function press(k) {
   }
   after();
 }
-keysEl.addEventListener('click', ev => { const b = ev.target.closest('[data-k]'); if (b && !b.disabled) press(b.dataset.k); });
-sciEl.addEventListener('click', ev => { const b = ev.target.closest('[data-s]'); if (b) { hap(); sciPress(b.dataset.s); after(); } });
+// Las teclas responden al levantar el dedo (como en iOS) y cada dedo cuenta por separado,
+// así no se pierden pulsaciones rápidas con dos pulgares. El click queda para teclado y lectores de pantalla.
+function padInput(el, sel, fire) {
+  const down = new Map();
+  let lastUp = -1e9;
+  const release = (ev, ok) => {
+    const b = down.get(ev.pointerId);
+    if (!b) return;
+    down.delete(ev.pointerId);
+    b.classList.remove('pr');
+    lastUp = performance.now();
+    if (!ok || b.disabled) return;
+    const r = b.getBoundingClientRect(), m = 16;
+    if (ev.clientX >= r.left - m && ev.clientX <= r.right + m && ev.clientY >= r.top - m && ev.clientY <= r.bottom + m) fire(b);
+  };
+  el.addEventListener('pointerdown', ev => {
+    if (ev.pointerType === 'mouse' && ev.button !== 0) return;
+    const b = ev.target.closest(sel);
+    if (!b || b.disabled) return;
+    down.set(ev.pointerId, b);
+    b.classList.add('pr');
+  });
+  el.addEventListener('pointerup', ev => release(ev, true));
+  el.addEventListener('pointercancel', ev => release(ev, false));
+  el.addEventListener('click', ev => {
+    if (down.size || performance.now() - lastUp < 700) return;
+    const b = ev.target.closest(sel);
+    if (b && !b.disabled) fire(b);
+  });
+}
+padInput(keysEl, '[data-k]', b => press(b.dataset.k));
+padInput(sciEl, '[data-s]', b => { hap(); hidePop(); sciPress(b.dataset.s); after(); });
 
 /* ================= Renderizado y distribución ================= */
 const root = document.documentElement, disp = $('#display'), strip = $('#strip');
+const topEl = $('#top');
 let land = false, enter = false;
+let lastMode = '', lastDisp = '', lastStrip = null, stripH = 0, metrics = null;
 function sciOn() { return S.mode === 'sci' || (S.mode === 'basic' && land); }
+// Solo se toca el DOM que cambió: menos trabajo por pulsación
 function render() {
   const md = S.mode, m = S.m[md], v = V[md];
-  $('#mode-ico').innerHTML = MODES[md].i;
-  $('#mode-name').textContent = MODES[md].n;
-  const sx = disp.scrollTop;
-  disp.innerHTML = v.disp(m);
-  if (enter) { const d = disp.firstElementChild; if (d) d.classList.add('enter'); enter = false; }
+  if (md !== lastMode) { lastMode = md; $('#mode-ico').innerHTML = MODES[md].i; $('#mode-name').textContent = MODES[md].n; }
+  const html = v.disp(m);
+  const dChanged = html !== lastDisp;
+  if (dChanged) {
+    const sx = disp.scrollTop;
+    disp.innerHTML = html;
+    lastDisp = html;
+    disp.scrollTop = sx;
+  }
+  if (enter) { const d = disp.firstElementChild; if (d) { d.classList.remove('enter'); void d.offsetWidth; d.classList.add('enter'); } enter = false; }
   const sh = v.strip ? v.strip(m) : '';
-  if (strip.innerHTML !== sh) strip.innerHTML = sh;
+  const sChanged = sh !== lastStrip;
+  if (sChanged) { strip.innerHTML = sh; lastStrip = sh; }
   renderKeys();
-  layout();
-  fitAll();
-  disp.scrollTop = sx;
+  const lChanged = layout(sChanged);
+  if (dChanged || lChanged || sChanged) fitAll();
 }
 function after() { save(); render(); }
 let lastLay = '';
-function layout() {
+// Medidas que solo cambian al girar o redimensionar
+function measure() {
   const cs = getComputedStyle(document.body);
-  const sT = parseFloat(cs.paddingTop) || 0, sB = parseFloat(cs.paddingBottom) || 0, sL = parseFloat(cs.paddingLeft) || 0, sR = parseFloat(cs.paddingRight) || 0;
+  const sT = parseFloat(cs.paddingTop) || 0;
+  metrics = {
+    sT, sB: parseFloat(cs.paddingBottom) || 0, sL: parseFloat(cs.paddingLeft) || 0, sR: parseFloat(cs.paddingRight) || 0,
+    topH: topEl.getBoundingClientRect().bottom - sT
+  };
+}
+function layout(stripChanged) {
   const vw = window.innerWidth, vh = window.innerHeight;
-  const W = vw - sL - sR - 32, Hh = vh - sT - sB;
   const nl = vw > vh && vh < 600;
-  if (nl !== land) { land = nl; root.classList.toggle('land', land); }
+  if (nl !== land) { land = nl; root.classList.toggle('land', land); metrics = null; }
+  if (!metrics || !lastLay) { measure(); stripChanged = true; }
+  const { sT, sB, sL, sR, topH } = metrics;
+  const W = vw - sL - sR - 32, Hh = vh - sT - sB;
   const on = sciOn();
-  sciEl.hidden = !on;
-  const stripH = strip.innerHTML ? strip.offsetHeight : 0;
+  if (sciEl.hidden !== !on) sciEl.hidden = !on;
+  if (stripChanged) stripH = lastStrip ? strip.offsetHeight : 0;
   let kw, kh, gap, sw, shh, sg;
   if (!land) {
     gap = Math.round(Math.max(10, Math.min(W * 0.04, 16)));
     sg = Math.round(gap * 0.7);
-    const free = Hh - 48 - stripH - (V[S.mode].minDisp || 130) - 14;
+    const free = Hh - topH - stripH - (V[S.mode].minDisp || 130) - 14;
     let b = on ? (free - 4 * gap - 4 * sg) / (5 + 4 * 0.56) : (free - 4 * gap) / 5;
     b = Math.max(42, Math.min(b, (W - 3 * gap) / 4, 92));
     kw = kh = b; sw = b; shh = Math.max(30, b * 0.56);
   } else {
     gap = 8; sg = 8;
-    const free = Hh - 48 - stripH - 88 - 8;
+    const free = Hh - topH - stripH - 88 - 8;
     kh = Math.max(30, Math.min(72, (free - 4 * gap) / 5));
     const cols = on ? 8 : 4;
     kw = Math.min((W - (cols - 1) * gap) / cols, kh * 2.6);
     sw = kw; shh = (5 * kh + 4 * gap - 3 * sg) / 4;
   }
-  const key = [kw, kh, gap, sw, shh, sg].map(x => x.toFixed(1)).join();
-  if (key !== lastLay) {
-    lastLay = key;
-    const st = root.style;
-    st.setProperty('--kw', kw.toFixed(1) + 'px'); st.setProperty('--kh', kh.toFixed(1) + 'px');
-    st.setProperty('--gap', gap + 'px'); st.setProperty('--sw', sw.toFixed(1) + 'px');
-    st.setProperty('--sh', shh.toFixed(1) + 'px'); st.setProperty('--sgap', sg + 'px');
-  }
+  const key = [kw, kh, gap, sw, shh, sg].map(x => x.toFixed(1)).join() + on;
+  if (key === lastLay) return false;
+  lastLay = key;
+  const st = root.style;
+  st.setProperty('--kw', kw.toFixed(1) + 'px'); st.setProperty('--kh', kh.toFixed(1) + 'px');
+  st.setProperty('--gap', gap + 'px'); st.setProperty('--sw', sw.toFixed(1) + 'px');
+  st.setProperty('--sh', shh.toFixed(1) + 'px'); st.setProperty('--sgap', sg + 'px');
+  return true;
 }
 function mainMax() {
   const w = disp.clientWidth - 44;
   if (land) return Math.max(30, Math.min(60, (disp.clientHeight - 30) / 1.12));
   return Math.max(48, Math.min(96, w * 0.26, disp.clientHeight * 0.55));
 }
+// Ajusta el tamaño del texto para que quepa. Primero se escriben todos los tamaños,
+// luego se mide todo de una vez y al final se corrige: un solo cálculo de diseño en vez de uno por línea.
 function fitAll() {
   const mm = mainMax();
-  for (const el of $$('.fit', disp)) {
+  const els = $$('.fit', disp);
+  const mx = els.map(el => {
     let max = el.dataset.max === 'M' ? mm : +el.dataset.max;
     if (el.classList.contains('big') || (el.classList.contains('main') && el.dataset.max !== 'M')) max = Math.min(max, mm);
     el.style.fontSize = max + 'px';
-    const w = el.clientWidth, sw = el.scrollWidth;
-    if (sw > w + 1) el.style.fontSize = Math.max(14, Math.floor(max * w / sw * 0.98)) + 'px';
-    if (el.classList.contains('expr')) el.scrollLeft = el.scrollWidth;
-  }
+    return max;
+  });
+  const dims = els.map(el => [el.clientWidth, el.scrollWidth]);
+  els.forEach((el, i) => {
+    const [w, sw] = dims[i];
+    if (sw > w + 1) el.style.fontSize = Math.max(14, Math.floor(mx[i] * w / sw * 0.98)) + 'px';
+    if (el.classList.contains('expr')) el.scrollLeft = 1e6;
+  });
 }
-window.addEventListener('resize', () => { lastLay = ''; render(); });
+let rzT = 0;
+window.addEventListener('resize', () => { cancelAnimationFrame(rzT); rzT = requestAnimationFrame(() => { lastLay = ''; render(); }); });
 window.addEventListener('orientationchange', () => setTimeout(() => { lastLay = ''; render(); }, 250));
 
 /* ================= Interacción en la pantalla ================= */
@@ -1574,7 +1728,7 @@ window.addEventListener('pagehide', () => save(true));
 window.addEventListener('online', () => { if (S.mode === 'cur') fetchRates(true); });
 applyTheme();
 if (S.mode === 'cur') fetchRates();
-render();
+try { render(); } catch { S = DEF(); hyd(); save(true); render(); }
 requestAnimationFrame(() => { lastLay = ''; render(); });
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
 
