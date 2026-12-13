@@ -1340,7 +1340,8 @@ function measure() {
   };
 }
 function layout(stripChanged) {
-  const vw = window.innerWidth, vh = window.innerHeight;
+  // Se mide el cuerpo, no la ventana: así el teclado se calcula con el alto que de verdad ocupa la app
+  const bd = document.body, vw = bd.clientWidth || window.innerWidth, vh = bd.clientHeight || window.innerHeight;
   const nl = vw > vh && vh < 600;
   if (nl !== land) { land = nl; root.classList.toggle('land', land); metrics = null; }
   // En horizontal, los modos con mucha información van en dos columnas: resultados a la izquierda,

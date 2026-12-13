@@ -40,7 +40,9 @@
 html, body { height: 100%; margin: 0; background: var(--bg); color: var(--ink); }
 body {
   font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Helvetica Neue", "Segoe UI", Roboto, system-ui, sans-serif;
-  display: flex; flex-direction: column; height: 100dvh; overflow: hidden;
+  display: flex; flex-direction: column; overflow: hidden;
+  /* Fijo a los cuatro bordes: en la app instalada en iPhone, 100dvh no cuenta la barra de estado y dejaba un hueco abajo */
+  position: fixed; inset: 0; height: auto;
   padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
   -webkit-user-select: none; user-select: none; -webkit-touch-callout: none;
   touch-action: manipulation; overscroll-behavior: none; -webkit-text-size-adjust: 100%;
