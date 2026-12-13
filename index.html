@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Calcula</title>
+<meta name="description" content="Calculadora multifuncional minimalista: básica, tiempo, unidades, IVA, porcentajes, fechas, monedas y científica.">
+<meta name="theme-color" content="#000000">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Calcula">
+<meta name="format-detection" content="telephone=no">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header id="top">
+  <button id="hist-btn" class="ibtn" aria-label="Historial"></button>
+  <button id="mode-btn" aria-haspopup="dialog" aria-label="Cambiar modo"><span id="mode-ico"></span><span id="mode-name">Básica</span><span id="mode-chev"></span></button>
+</header>
+<main id="display" aria-live="polite"></main>
+<div id="strip"></div>
+<section id="pad" aria-label="Teclado"><div id="sci" hidden></div><div id="keys"></div></section>
+<div id="toast" role="status" aria-live="assertive"></div>
+<div id="pop" hidden><button data-pop="copy">Copiar</button><button data-pop="paste">Pegar</button></div>
+<div id="sheet-bd" hidden></div>
+<noscript><p style="padding:24px">Calcula necesita JavaScript.</p></noscript>
+<script src="app.js"></script>
+</body>
+</html>
