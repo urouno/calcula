@@ -17,6 +17,7 @@
   --line: rgba(255,255,255,.12);
   --press: brightness(1.45);
   --top-off: 14px;
+  --side: 10px;     /* margen lateral del teclado */
   --gap: 14px; --kw: 80px; --kh: 80px; --sw: 80px; --sh: 44px; --sgap: 10px;
   color-scheme: dark;
 }
@@ -108,7 +109,7 @@ sup { font-size: .62em; line-height: 0; }
 .swap svg.i { width: 18px; height: 18px; }
 
 /* Franja de controles contextuales */
-#strip { flex: none; padding: 0 16px 12px; display: flex; flex-direction: column; gap: 8px; }
+#strip { flex: none; padding: 0 var(--side) 12px; display: flex; flex-direction: column; gap: 8px; }
 #strip:empty { display: none; }
 .seg { display: flex; background: var(--soft); border-radius: 10px; padding: 2px; gap: 2px; }
 .seg button { flex: 1; height: 32px; border-radius: 8px; font-size: 14px; color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding: 0 4px; }
@@ -127,7 +128,7 @@ sup { font-size: .62em; line-height: 0; }
 .pill:active, .chip:active, .seg button:active { filter: var(--press); }
 
 /* Teclado */
-#pad { flex: none; touch-action: none; display: flex; flex-direction: column; align-items: center; gap: var(--sgap); padding: 0 16px 14px; }
+#pad { flex: none; touch-action: none; display: flex; flex-direction: column; align-items: center; gap: var(--sgap); padding: 0 var(--side) 14px; }
 :root.land .expr { font-size: 18px; }
 :root.land #pad { flex-direction: row; align-items: stretch; justify-content: center; gap: var(--gap); padding-bottom: 8px; }
 #keys { display: grid; grid-template-columns: repeat(4, var(--kw)); grid-auto-rows: var(--kh); gap: var(--gap); }
@@ -135,7 +136,7 @@ sup { font-size: .62em; line-height: 0; }
 #sci[hidden] { display: none; }
 .k, .sk { display: grid; place-items: center; border-radius: 999px; transition: background-color .3s, color .3s, filter .08s; font-variant-numeric: tabular-nums; }
 .k { font-size: calc(var(--kh) * .43); font-weight: 400; }
-.k.num { background: var(--num); color: var(--num-ink); }
+.k.num { background: var(--num); color: var(--num-ink); font-size: calc(var(--kh) * .45); }
 .k.fn { background: var(--fn); color: var(--fn-ink); font-size: calc(var(--kh) * .36); font-weight: 500; }
 .k.op { background: var(--op); color: var(--op-ink); font-size: calc(var(--kh) * .5); }
 .k.op.on { background: var(--on-bg); color: var(--op); box-shadow: inset 0 0 0 1.5px var(--op); transition: none; }

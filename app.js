@@ -1334,7 +1334,8 @@ function measure() {
   const sT = parseFloat(cs.paddingTop) || 0;
   metrics = {
     sT, sB: parseFloat(cs.paddingBottom) || 0, sL: parseFloat(cs.paddingLeft) || 0, sR: parseFloat(cs.paddingRight) || 0,
-    topH: topEl.getBoundingClientRect().bottom - sT
+    topH: topEl.getBoundingClientRect().bottom - sT,
+    side: parseFloat(getComputedStyle($('#pad')).paddingLeft) || 0
   };
 }
 function layout(stripChanged) {
@@ -1342,18 +1343,18 @@ function layout(stripChanged) {
   const nl = vw > vh && vh < 600;
   if (nl !== land) { land = nl; root.classList.toggle('land', land); metrics = null; }
   if (!metrics || !lastLay) { measure(); stripChanged = true; }
-  const { sT, sB, sL, sR, topH } = metrics;
-  const W = vw - sL - sR - 32, Hh = vh - sT - sB;
+  const { sT, sB, sL, sR, topH, side } = metrics;
+  const W = vw - sL - sR - 2 * side, Hh = vh - sT - sB;
   const on = sciOn();
   if (sciEl.hidden !== !on) sciEl.hidden = !on;
   if (stripChanged) stripH = lastStrip ? strip.offsetHeight : 0;
   let kw, kh, gap, sw, shh, sg;
   if (!land) {
-    gap = Math.round(Math.max(10, Math.min(W * 0.04, 16)));
+    gap = Math.round(Math.max(9, Math.min(W * 0.03, 14)));
     sg = Math.round(gap * 0.7);
     const free = Hh - topH - stripH - (V[S.mode].minDisp || 130) - 14;
     let b = on ? (free - 4 * gap - 4 * sg) / (5 + 4 * 0.56) : (free - 4 * gap) / 5;
-    b = Math.max(42, Math.min(b, (W - 3 * gap) / 4, 92));
+    b = Math.max(42, Math.min(b, (W - 3 * gap) / 4, 100));
     kw = kh = b; sw = b; shh = Math.max(30, b * 0.56);
   } else {
     gap = 8; sg = 8;

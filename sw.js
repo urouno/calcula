@@ -1,5 +1,5 @@
 // Calcula: funciona sin conexión. Sirve la copia guardada y la actualiza en segundo plano.
-const C = 'calcula-v2';
+const C = 'calcula-v3';
 const A = ['./', 'index.html', 'style.css', 'app.js', 'manifest.webmanifest', 'icons/icon.svg', 'icons/icon-180.png', 'icons/icon-192.png', 'icons/icon-512.png'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(C).then(c => c.addAll(A)).then(() => self.skipWaiting())); });
 self.addEventListener('activate', e => {
