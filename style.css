@@ -131,6 +131,16 @@ sup { font-size: .62em; line-height: 0; }
 #pad { flex: none; touch-action: none; display: flex; flex-direction: column; align-items: center; gap: var(--sgap); padding: 0 var(--side) 14px; }
 :root.land .expr { font-size: 18px; }
 :root.land #pad { flex-direction: row; align-items: stretch; justify-content: center; gap: var(--gap); padding-bottom: 8px; }
+/* Horizontal en dos columnas (Unidades, IVA, Porcentajes, Fechas, Monedas) */
+:root.split body { display: grid; grid-template-columns: minmax(0, 1fr) var(--rcol, 50%); grid-template-rows: auto auto minmax(0, 1fr); grid-template-areas: "top top" "disp strip" "disp pad"; }
+:root.split #top { grid-area: top; }
+:root.split #display { grid-area: disp; padding-bottom: 10px; }
+:root.split #strip { grid-area: strip; }
+:root.split #pad { grid-area: pad; align-self: end; }
+:root.land .frow { padding: 4px 0; }
+:root.land .info { line-height: 1.35; }
+:root.land #strip { gap: 6px; padding-bottom: 8px; }
+:root.land .seg button, :root.land .chip { height: 28px; }
 #keys { display: grid; grid-template-columns: repeat(4, var(--kw)); grid-auto-rows: var(--kh); gap: var(--gap); }
 #sci { display: grid; grid-template-columns: repeat(4, var(--sw)); grid-auto-rows: var(--sh); gap: var(--sgap) var(--gap); }
 #sci[hidden] { display: none; }

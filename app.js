@@ -1304,7 +1304,7 @@ padInput(sciEl, '[data-s]', b => { hap(); hidePop(); sciPress(b.dataset.s); afte
 const root = document.documentElement, disp = $('#display'), strip = $('#strip');
 const topEl = $('#top');
 let land = false, enter = false;
-let lastMode = '', lastDisp = '', lastStrip = null, stripH = 0, metrics = null;
+let lastMode = '', lastDisp = '', lastStrip = null, stripH = 0, metrics = null, split = false, rcol = 0;
 function sciOn() { return S.mode === 'sci' || (S.mode === 'basic' && land); }
 // Solo se toca el DOM que cambió: menos trabajo por pulsación
 function render() {
@@ -1342,11 +1342,19 @@ function layout(stripChanged) {
   const vw = window.innerWidth, vh = window.innerHeight;
   const nl = vw > vh && vh < 600;
   if (nl !== land) { land = nl; root.classList.toggle('land', land); metrics = null; }
+  // En horizontal, los modos con mucha información van en dos columnas: resultados a la izquierda,
+  // controles y teclado a la derecha. Apilados no cabían (en Fechas quedaban 46 px para los resultados).
+  const sp = land && (V[S.mode].minDisp || 0) >= 150;
+  if (sp !== split) { split = sp; root.classList.toggle('split', split); metrics = null; }
   if (!metrics || !lastLay) { measure(); stripChanged = true; }
   const { sT, sB, sL, sR, topH, side } = metrics;
   const W = vw - sL - sR - 2 * side, Hh = vh - sT - sB;
   const on = sciOn();
   if (sciEl.hidden !== !on) sciEl.hidden = !on;
+  if (split) {
+    const rc = Math.round(W / 2 + 2 * side);
+    if (rc !== rcol) { rcol = rc; root.style.setProperty('--rcol', rc + 'px'); stripChanged = true; }
+  }
   if (stripChanged) stripH = lastStrip ? strip.offsetHeight : 0;
   let kw, kh, gap, sw, shh, sg;
   if (!land) {
@@ -1358,13 +1366,18 @@ function layout(stripChanged) {
     kw = kh = b; sw = b; shh = Math.max(30, b * 0.56);
   } else {
     gap = 8; sg = 8;
-    const free = Hh - topH - stripH - 88 - 8;
-    kh = Math.max(30, Math.min(72, (free - 4 * gap) / 5));
-    const cols = on ? 8 : 4;
-    kw = Math.min((W - (cols - 1) * gap) / cols, kh * 2.6);
+    if (split) {
+      kh = Math.max(22, Math.min(64, (Hh - topH - stripH - 8 - 4 * gap) / 5));
+      kw = Math.min((W / 2 - 3 * gap) / 4, kh * 2.2);
+    } else {
+      const free = Hh - topH - stripH - 88 - 8;
+      kh = Math.max(30, Math.min(72, (free - 4 * gap) / 5));
+      const cols = on ? 8 : 4;
+      kw = Math.min((W - (cols - 1) * gap) / cols, kh * 2.6);
+    }
     sw = kw; shh = (5 * kh + 4 * gap - 3 * sg) / 4;
   }
-  const key = [kw, kh, gap, sw, shh, sg].map(x => x.toFixed(1)).join() + on;
+  const key = [kw, kh, gap, sw, shh, sg].map(x => x.toFixed(1)).join() + on + split + rcol;
   if (key === lastLay) return false;
   lastLay = key;
   const st = root.style;
@@ -1375,7 +1388,7 @@ function layout(stripChanged) {
 }
 function mainMax() {
   const w = disp.clientWidth - 44;
-  if (land) return Math.max(30, Math.min(60, (disp.clientHeight - 30) / 1.12));
+  if (land) return Math.max(30, Math.min(60, (disp.clientHeight - 36) / 1.12));
   return Math.max(48, Math.min(96, w * 0.26, disp.clientHeight * 0.55));
 }
 // Ajusta el tamaño del texto para que quepa. Primero se escriben todos los tamaños,
@@ -1386,6 +1399,7 @@ function fitAll() {
   const mx = els.map(el => {
     let max = el.dataset.max === 'M' ? mm : +el.dataset.max;
     if (el.classList.contains('big') || (el.classList.contains('main') && el.dataset.max !== 'M')) max = Math.min(max, mm);
+    if (land && el.classList.contains('expr')) max = Math.min(max, 18);
     el.style.fontSize = max + 'px';
     return max;
   });
