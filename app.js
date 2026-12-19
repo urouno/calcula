@@ -1339,19 +1339,7 @@ function measure() {
     padB: parseFloat(getComputedStyle($('#pad')).paddingBottom) || 0
   };
 }
-// App instalada en iPhone: con la barra de estado translúcida, iOS da a la ventana (y a 100%, 100dvh
-// e inset: 0) el alto de la pantalla menos la barra de estado, y quedaba una franja vacía abajo.
-// Si la app ocupa todo el ancho de la pantalla, ocupa también todo el alto: se usa el de la pantalla.
-const standalone = navigator.standalone === true || matchMedia('(display-mode: standalone)').matches;
-function appHeight() {
-  if (!standalone) return;
-  const sw = screen.width, sh = screen.height, w = window.innerWidth, h = window.innerHeight;
-  const full = w === sw ? sh : w === sh ? sw : 0;
-  const ah = full > h && full - h <= 80 ? full : 0;
-  if (ah) root.style.setProperty('--app-h', ah + 'px'); else root.style.removeProperty('--app-h');
-}
 function layout(stripChanged) {
-  appHeight();
   // Se mide el cuerpo, no la ventana: así el teclado se calcula con el alto que de verdad ocupa la app
   const bd = document.body, vw = bd.clientWidth || window.innerWidth, vh = bd.clientHeight || window.innerHeight;
   const nl = vw > vh && vh < 600;
@@ -1782,7 +1770,13 @@ applyTheme();
 if (S.mode === 'cur') fetchRates();
 try { render(); } catch { S = DEF(); hyd(); save(true); render(); }
 requestAnimationFrame(() => { lastLay = ''; render(); });
-if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
+if ('serviceWorker' in navigator && location.protocol === 'https:') {
+  // Si llega una versión nueva mientras la app está abierta, se recarga una vez para usarla ya
+  const hadCtl = !!navigator.serviceWorker.controller;
+  let reloaded = false;
+  navigator.serviceWorker.addEventListener('controllerchange', () => { if (hadCtl && !reloaded) { reloaded = true; location.reload(); } });
+  navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).catch(() => {});
+}
 
 // Exposición mínima para pruebas automatizadas
 window.__calc = { evaluate, Entry, fmtDur, ivaCalc, uconv, ymd, dn, addMonths, PCT, S: () => S };

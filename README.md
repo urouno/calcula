@@ -10,6 +10,8 @@ Es una app web (PWA). Funciona sin conexión, guarda el historial en el disposit
 2. Toca **Compartir** → **Agregar a pantalla de inicio**.
 3. Ábrela desde el icono: se ve a pantalla completa, como una app.
 
+Si la instalaste antes de diciembre de 2026 y ves una franja vacía abajo, bórrala de la pantalla de inicio y vuelve a agregarla: iOS solo lee el estilo de la barra de estado al instalar.
+
 ## Modos
 
 | Modo | Qué hace |
