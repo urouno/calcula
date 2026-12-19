@@ -1339,7 +1339,19 @@ function measure() {
     padB: parseFloat(getComputedStyle($('#pad')).paddingBottom) || 0
   };
 }
+// App instalada en iPhone: con la barra de estado translúcida, iOS da a la ventana (y a 100%, 100dvh
+// e inset: 0) el alto de la pantalla menos la barra de estado, y quedaba una franja vacía abajo.
+// Si la app ocupa todo el ancho de la pantalla, ocupa también todo el alto: se usa el de la pantalla.
+const standalone = navigator.standalone === true || matchMedia('(display-mode: standalone)').matches;
+function appHeight() {
+  if (!standalone) return;
+  const sw = screen.width, sh = screen.height, w = window.innerWidth, h = window.innerHeight;
+  const full = w === sw ? sh : w === sh ? sw : 0;
+  const ah = full > h && full - h <= 80 ? full : 0;
+  if (ah) root.style.setProperty('--app-h', ah + 'px'); else root.style.removeProperty('--app-h');
+}
 function layout(stripChanged) {
+  appHeight();
   // Se mide el cuerpo, no la ventana: así el teclado se calcula con el alto que de verdad ocupa la app
   const bd = document.body, vw = bd.clientWidth || window.innerWidth, vh = bd.clientHeight || window.innerHeight;
   const nl = vw > vh && vh < 600;
@@ -1372,7 +1384,8 @@ function layout(stripChanged) {
     rg = gap; sg = Math.round(gap * 0.7);
     kh = rowsH(rg, sg);
     if (kh < kw) { rg = sg = Math.max(6, Math.round(gap * 0.6)); kh = rowsH(rg, sg); }
-    kh = Math.max(tight ? 34 : 38, Math.min(kh, kw));
+    // 44 pt: tamaño táctil mínimo de iOS (solo en pantallas de 4", como el primer iPhone SE, se baja a 39)
+    kh = Math.max(Hh < 560 ? 39 : 44, Math.min(kh, kw));
     sw = kw; shh = Math.max(28, Math.min(kh * 0.56, 52));
   } else {
     gap = rg = 8; sg = 8;
