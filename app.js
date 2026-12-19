@@ -727,7 +727,7 @@ const N = s => ({ k: 'num', s });
 const DEF = () => {
   const t = todayIso();
   return {
-    v: 1, mode: 'basic', theme: 'auto', fav: ['basic', 'time', 'units', 'iva'],
+    v: 1, mode: 'basic', theme: 'auto', fit: 'screen', fav: ['basic', 'time', 'units', 'iva'],
     m: {
       basic: { e: {} },
       sci: { e: {}, deg: true, second: false },
@@ -759,6 +759,7 @@ function loadState() {
   for (const k of Object.keys(d.m)) o.m[k] = sane(d.m[k], s.m && s.m[k]);
   if (!MODES[o.mode]) o.mode = 'basic';
   if (!['auto', 'light', 'dark'].includes(o.theme)) o.theme = 'auto';
+  if (!['screen', 'window'].includes(o.fit)) o.fit = 'screen';
   o.fav = o.fav.filter(x => MODES[x]);
   const M = o.m, one = (v, list, def) => list.includes(v) ? v : def, ISO = /^\d{4}-\d{2}-\d{2}$/;
   for (const k of ['act']) for (const md of ['units', 'iva', 'pct', 'cur']) M[md][k] = M[md][k] === 1 ? 1 : 0;
@@ -1437,6 +1438,10 @@ function fitAll() {
 }
 let rzT = 0;
 window.addEventListener('resize', () => { cancelAnimationFrame(rzT); rzT = requestAnimationFrame(() => { lastLay = ''; render(); }); });
+// iOS corrige el alto de la app instalada un momento después de abrirla: se vuelve a medir
+const relayout = () => { lastLay = ''; metrics = null; render(); };
+if (window.visualViewport) visualViewport.addEventListener('resize', () => { cancelAnimationFrame(rzT); rzT = requestAnimationFrame(relayout); });
+window.addEventListener('pageshow', () => { relayout(); setTimeout(relayout, 600); setTimeout(relayout, 1500); });
 window.addEventListener('orientationchange', () => setTimeout(() => { lastLay = ''; render(); }, 250));
 
 /* ================= Interacción en la pantalla ================= */
@@ -1585,7 +1590,9 @@ function modeSheet() {
     const row = id => `<div class="mrow"><button class="row" data-s="mode:${id}" aria-current="${id === S.mode}"><span class="mi">${MODES[id].i}</span><span class="mn">${MODES[id].n}</span>${id === S.mode ? `<span class="ck">${IC.check}</span>` : ''}</button><button class="star${favs.includes(id) ? ' on' : ''}" data-s="fav:${id}" aria-pressed="${favs.includes(id)}" aria-label="Favorito: ${MODES[id].n}">${IC.star}</button></div>`;
     const list = (favs.length ? '<div class="sec">Favoritos</div>' + favs.map(row).join('') : '') + (rest.length ? `<div class="sec">${favs.length ? 'Otros' : 'Modos'}</div>` + rest.map(row).join('') : '');
     const th = [['auto', 'Auto'], ['light', 'Claro'], ['dark', 'Oscuro']].map(([v, l]) => `<button data-s="theme:${v}" class="${S.theme === v ? 'on' : ''}" aria-pressed="${S.theme === v}">${l}</button>`).join('');
-    return `<div class="sh-body">${list}</div><div class="sh-foot"><span>Apariencia</span><div class="seg sm">${th}</div></div>`;
+    // Solo en la app instalada: respaldo por si el ajuste de alto no encaja en algún iPhone, con las medidas a la vista
+    const ft = standalone ? `<div class="sh-foot"><span>Alto</span><div class="seg sm">${[['screen', 'Pantalla'], ['window', 'Ventana']].map(([v, l]) => `<button data-s="fit:${v}" class="${S.fit === v ? 'on' : ''}" aria-pressed="${S.fit === v}">${l}</button>`).join('')}</div></div><div class="sh-diag">${diag()}</div>` : '';
+    return `<div class="sh-body">${list}</div><div class="sh-foot"><span>Apariencia</span><div class="seg sm">${th}</div></div>${ft}`;
   };
   openSheet(draw(), {
     click(a) {
@@ -1593,6 +1600,7 @@ function modeSheet() {
       if (k === 'mode') { closeSheet(); setMode(v); return; }
       if (k === 'fav') { S.fav = S.fav.includes(v) ? S.fav.filter(x => x !== v) : [...S.fav, v]; }
       if (k === 'theme') { S.theme = v; applyTheme(); }
+      if (k === 'fit') { S.fit = v; applyFit(); }
       hap(); save(); sheetHTML(draw());
     }
   });
@@ -1690,6 +1698,16 @@ function setMode(id) {
   lastLay = '';
   after();
 }
+const standalone = navigator.standalone === true || matchMedia('(display-mode: standalone), (display-mode: fullscreen)').matches;
+function applyFit() {
+  root.classList.toggle('full', standalone && S.fit === 'screen');
+  lastLay = ''; metrics = null;
+  if (typeof render === 'function') render();
+}
+function diag() {
+  const cs = getComputedStyle(document.body), r = v => Math.round(parseFloat(v) || 0);
+  return `app ${Math.round(document.body.getBoundingClientRect().height)} · ventana ${innerHeight} · vv ${Math.round(visualViewport ? visualViewport.height : 0)} · pantalla ${screen.height} · arriba ${r(cs.paddingTop)} · abajo ${r(cs.paddingBottom)}`;
+}
 function applyTheme() {
   if (S.theme === 'auto') delete root.dataset.theme; else root.dataset.theme = S.theme;
   const light = S.theme === 'light' || (S.theme === 'auto' && matchMedia('(prefers-color-scheme: light)').matches);
@@ -1767,6 +1785,7 @@ document.addEventListener('visibilitychange', () => { if (document.hidden) save(
 window.addEventListener('pagehide', () => save(true));
 window.addEventListener('online', () => { if (S.mode === 'cur') fetchRates(true); });
 applyTheme();
+root.classList.toggle('full', standalone && S.fit === 'screen');
 if (S.mode === 'cur') fetchRates();
 try { render(); } catch { S = DEF(); hyd(); save(true); render(); }
 requestAnimationFrame(() => { lastLay = ''; render(); });
