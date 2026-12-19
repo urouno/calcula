@@ -48,9 +48,10 @@ body {
   -webkit-user-select: none; user-select: none; -webkit-touch-callout: none;
   touch-action: manipulation; overscroll-behavior: none; -webkit-text-size-adjust: 100%;
 }
-/* App instalada en iPhone: iOS da a la ventana (100%, 100dvh, innerHeight) el alto de la pantalla
-   menos la barra de estado y queda una franja vacía abajo. 100vh sí es la pantalla completa. */
-:root.full body { height: 100vh; }
+/* App instalada en iOS 26: la vista termina una barra de estado antes del borde (error de WebKit) y esa
+   franja, donde está el indicador de inicio, no se puede pintar. No se reserva otra vez su espacio abajo. */
+:root.short body { padding-bottom: 0; }
+:root.short #pad { padding-bottom: 12px; }
 button { font: inherit; color: inherit; background: none; border: 0; padding: 0; margin: 0; cursor: pointer; }
 button:focus { outline: none; }
 button:focus-visible, input:focus-visible { outline: 2px solid var(--op); outline-offset: 2px; }
@@ -200,7 +201,6 @@ sup { font-size: .62em; line-height: 0; }
 .star.on svg.i { fill: currentColor; }
 .sh-foot { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 12px 18px 4px; font-size: 15px; color: var(--mute); }
 .sh-foot .seg { flex: 0 1 230px; }
-.sh-diag { flex: none; padding: 2px 18px 0; font-size: 11px; color: var(--mute); text-align: right; font-variant-numeric: tabular-nums; }
 .srch { flex: none; padding: 0 16px 8px; }
 .srch input, .pad input { width: 100%; height: 38px; border-radius: 10px; border: 0; background: var(--soft2); color: var(--ink); font: inherit; font-size: 16px; padding: 0 12px; -webkit-user-select: text; user-select: text; }
 .pad { padding: 4px 18px 8px; display: flex; flex-direction: column; gap: 12px; font-size: 16px; }

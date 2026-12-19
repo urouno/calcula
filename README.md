@@ -10,7 +10,7 @@ Es una app web (PWA). Funciona sin conexión, guarda el historial en el disposit
 2. Toca **Compartir** → **Agregar a pantalla de inicio**.
 3. Ábrela desde el icono: se ve a pantalla completa, como una app.
 
-Si en la app instalada ves una franja vacía abajo o el teclado cortado, abre el menú de modos y prueba **Alto: Pantalla / Ventana**. Debajo aparecen las medidas de la pantalla, útiles para reportar el problema.
+En iOS 26 la app instalada termina una barra de estado antes del borde inferior (error de WebKit): esa franja no se puede usar. Calcula lo detecta y ajusta el teclado al espacio visible, sin reservar otra vez el del indicador de inicio.
 
 ## Modos
 
