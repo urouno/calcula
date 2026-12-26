@@ -1384,7 +1384,7 @@ function layout(stripChanged) {
   let kw, kh, gap, rg, sw, shh, sg;
   if (!land) {
     // Las teclas ocupan todo el ancho y priorizan mantenerse redondas; solo se compactan si falta altura real.
-    gap = Math.round(Math.max(8, Math.min(W * 0.03, 13)));
+    gap = Math.round(Math.max(8, Math.min(W * 0.03, 12)));
     kw = Math.min((W - 3 * gap) / 4, 100);
     const free = Hh - topH - stripH - mdVal * (tight ? 0.85 : 1) - padB;
     const rowsH = (r, s) => on ? (free - 4 * r - 4 * s) / (5 + 4 * 0.54) : (free - 4 * r) / 5;
