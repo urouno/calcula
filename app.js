@@ -814,8 +814,8 @@ const dw = inner => `<div class="dw">${inner}</div>`;
 const line = (cls, txt, max, extra = '') => `<div class="ln ${cls} fit" data-max="${max}"${extra}>${esc(txt)}</div>`;
 const info = (l, v) => `<div class="info"><span>${esc(l)}</span><b>${esc(v)}</b></div>`;
 const lbl = l => `<div class="lbl">${esc(l)}</div>`;
-const field = (act, i, lab, val, on) => `<button class="frow${on ? ' on' : ''}" data-act="${act}" data-i="${i}" aria-pressed="${on}"><span class="lab">${esc(lab)}</span><span class="val ln fit" data-max="24">${esc(val)}</span></button>`;
-const seg = (name, opts, cur) => `<div class="seg">${opts.map(([v, l]) => `<button data-act="${name}" data-v="${v}" class="${v === cur ? 'on' : ''}" aria-pressed="${v === cur}">${esc(l)}</button>`).join('')}</div>`;
+const field = (act, i, lab, val, on) => `<button class="frow${on ? ' on' : ''}" data-act="${act}" data-i="${i}" aria-pressed="${on}"><span class="lab">${esc(lab)}</span><span class="val ln fit" data-max="22">${esc(val)}</span></button>`;
+const seg = (name, opts, cur) => `<div class="seg${opts.length >= 5 ? ' many' : ''}">${opts.map(([v, l]) => `<button data-act="${name}" data-v="${v}" class="${v === cur ? 'on' : ''}" aria-pressed="${v === cur}">${esc(l)}</button>`).join('')}</div>`;
 function collapse(e) {
   if (e && !e.done && !e.err && e.t.length) { const r = e.equals(); if (r && r.err) toast(r.err); }
 }
@@ -830,7 +830,7 @@ function stdEq(mode, e) {
 const V = {};
 
 V.basic = {
-  minDisp: 130,
+  minDisp: 120,
   disp(m) { CP = mainText(m.e); return dw(line('expr', exprLine(m.e), 26) + line('main', CP, 'M', ' data-copy')); },
   eq(m) { stdEq('basic', m.e); }
 };
@@ -841,7 +841,7 @@ function exprLine(e) {
 }
 
 V.sci = {
-  minDisp: 110,
+  minDisp: 100,
   disp(m) {
     m.e.opts = { deg: m.deg };
     CP = mainText(m.e);
@@ -852,7 +852,7 @@ V.sci = {
 
 const FMTS = [['norm', 'h min'], ['clock', 'hh:mm:ss'], ['min', 'min'], ['sec', 's'], ['hrs', 'horas'], ['day', 'días']];
 V.time = {
-  minDisp: 150,
+  minDisp: m => (m.e.done && m.e.res && m.e.res.d) ? 145 : 120,
   disp(m) {
     const e = m.e;
     CP = mainText(e, m.fmt);
@@ -878,7 +878,7 @@ function convView(m, ids, label, sub, conv, fmtOut) {
     return `<div class="crow${on ? ' on' : ''}" data-act="row" data-i="${i}">
       <div class="ch"><button class="uchip" data-act="pick" data-i="${i}" aria-label="Elegir unidad: ${esc(label(ids[i]))}">${esc(label(ids[i]))}${IC.chev}</button><span class="usub">${esc(sub(ids[i]))}</span></div>
       ${on && exp ? line('expr sm', exp, 17) : ''}
-      ${line('big', val, 54, on ? '' : ' data-copy')}</div>`;
+      ${line('big', val, 48, on ? '' : ' data-copy')}</div>`;
   };
   return dw(row(0) + `<div class="swaprow"><button class="swap" data-act="swap" aria-label="Intercambiar">${IC.swap}</button></div>` + row(1) + (err ? `<div class="info warn">${esc(err)}</div>` : ''));
 }
@@ -903,7 +903,7 @@ function convEq(mode, m, ids, conv, fin, fout) {
 const upick = m => m.pick[m.cat] || UNITS[m.cat].def;
 const uName = (m, id) => (UNITS[m.cat].u.find(x => x[0] === id) || [id, id])[1];
 V.units = {
-  minDisp: 240,
+  minDisp: 196,
   ucv: m => (v, a, b) => uconv(m.cat, v, a, b),
   disp(m) { return convView(m, upick(m), id => uName(m, id), id => id, this.ucv(m), n => fmt(n)); },
   strip(m) { return `<div class="chips"><button class="chip" data-act="cat">${esc(UNITS[m.cat].n)}${IC.chev}</button></div>`; },
@@ -947,7 +947,7 @@ function relAge(ms) {
   return `hace ${Math.round(h / 24)} días`;
 }
 V.cur = {
-  minDisp: 240,
+  minDisp: 196,
   disp(m) { return convView(m, [m.from, m.to], c => c, c => curName(c), ccv, (n, c) => fmtMoney(n, c)); },
   strip() { const r = rateLine(); return `<button class="chip wide${r.warn ? ' warn' : ''}" data-act="rate">${esc(r.t)}</button>`; },
   click(a, b, m) {
@@ -974,7 +974,7 @@ function ivaCalc(op, x, r) {
 }
 const IVAOPS = [['add', 'Agregar IVA'], ['rev', 'Desglosar'], ['only', 'Solo IVA']];
 V.iva = {
-  minDisp: 235,
+  minDisp: 194,
   calc(m) {
     const x = valOf(m.e) ?? 0;
     let rate = m.rate;
@@ -993,7 +993,7 @@ V.iva = {
     CP = k.big;
     const v0 = m.act === 0 ? '$' + fieldVal(m.e) : money(k.x);
     const v1 = (m.act === 1 ? fieldVal(m.re) : fmt(k.rate, 4)) + ' %';
-    return dw(field('fld', 0, k.inLab, v0, m.act === 0) + field('fld', 1, 'Tasa de IVA', v1, m.act === 1) + info(...k.i1) + lbl(k.lab) + line('main', k.big, 64, ' data-copy'));
+    return dw(field('fld', 0, k.inLab, v0, m.act === 0) + field('fld', 1, 'Tasa de IVA', v1, m.act === 1) + info(...k.i1) + lbl(k.lab) + line('main', k.big, 58, ' data-copy'));
   },
   strip(m) { return seg('op', IVAOPS, m.op); },
   leaveRate(m) {
@@ -1033,7 +1033,7 @@ const PCT = [
   { id: 'markup', n: 'Ganancia sobre el costo', f: ['Costo', 'Precio de venta'], u: ['', ''], c: (c, v) => { if (c === 0) fail('El costo no puede ser 0'); return { r: (v - c) / c * 100, pct: true, lab: 'Ganancia sobre el costo', info: [['Ganancia', v - c]] }; } }
 ];
 V.pct = {
-  minDisp: 235,
+  minDisp: m => (m.op === 'of' || m.op === 'ratio') ? 174 : 194,
   calc(m) {
     const op = PCT.find(o => o.id === m.op) || PCT[0];
     const a = valOf(m.a), b = valOf(m.b);
@@ -1050,7 +1050,7 @@ V.pct = {
     CP = k.big;
     const f = (i, e) => field('fld', i, op.f[i], fieldVal(e) + (op.u[i] === '%' ? ' %' : ''), m.act === i);
     return dw(f(0, m.a) + f(1, m.b) + (k.info || []).map(([l, v]) => info(l, fmt2(v))).join('') +
-      (k.err ? `<div class="info warn">${esc(k.err)}</div>` : '') + lbl(k.lab || op.n) + line('main', k.big, 64, ' data-copy'));
+      (k.err ? `<div class="info warn">${esc(k.err)}</div>` : '') + lbl(k.lab || op.n) + line('main', k.big, 58, ' data-copy'));
   },
   strip(m) { const op = PCT.find(o => o.id === m.op) || PCT[0]; return `<div class="chips"><button class="chip" data-act="op">${esc(op.n)}${IC.chev}</button></div>`; },
   click(a, b, m) {
@@ -1102,7 +1102,7 @@ function dateAdd(m, base, k) {
   return r;
 }
 V.date = {
-  minDisp: 264,
+  minDisp: m => m.sub === 'diff' ? 212 : (m.unit === 'wd' ? 174 : 160),
   calc(m) {
     if (m.sub === 'diff') {
       let a = dn(m.a), b = dn(m.b);
@@ -1127,22 +1127,23 @@ V.date = {
   disp(m) {
     const k = this.calc(m);
     CP = k.big;
-    const df = (f, lab) => `<label class="frow date"><span class="lab">${lab}</span><span class="val ln fit" data-max="24">${esc(fdate(m[f]))}</span><input type="date" data-f="${f}" value="${m[f]}" min="0001-01-01" max="9999-12-31" aria-label="${lab}"></label>`;
+    const df = (f, lab) => `<label class="frow date"><span class="lab">${lab}</span><span class="val ln fit" data-max="22">${esc(fdate(m[f]))}</span><input type="date" data-f="${f}" value="${m[f]}" min="0001-01-01" max="9999-12-31" aria-label="${lab}"></label>`;
     if (m.sub === 'diff') {
       return dw(df('a', 'Desde') + df('b', 'Hasta') + info('Días naturales', fmtInt(k.days)) +
         info('Días laborables', fmtInt(k.w) + (k.hx ? ` (sin ${plural(k.hx, 'festivo', 'festivos')})` : '')) + info('Semanas', k.weeks) +
-        lbl(k.neg ? 'Diferencia (fecha final anterior)' : 'Diferencia') + line('main', k.big, 52, ' data-copy'));
+        lbl(k.neg ? 'Diferencia (fecha final anterior)' : 'Diferencia') + line('main', k.big, 48, ' data-copy'));
     }
     const amt = `${m.sign > 0 ? '+' : '−'} ${fieldVal(m.e)} ${DUN[m.unit][k.n === 1 ? 0 : 1]}`;
-    return dw(df('base', 'Fecha') + field('fld', 0, 'Cantidad', amt, true) +
-      (k.err ? `<div class="info warn">${esc(k.err)}</div>` : (m.unit !== 'd' ? info('Días naturales', fmtInt(k.nat)) : info('Semanas', fmt(k.nat / 7, 2)))) +
+    const infoEl = k.err ? `<div class="info warn">${esc(k.err)}</div>` : (m.unit !== 'd' ? info('Días naturales', fmtInt(k.nat)) : info('Semanas', fmt(k.nat / 7, 2)));
+    const mid = m.unit === 'wd' ? `<div class="inforow"><button class="chip sm" data-act="hol">Festivos${m.hol.length ? ' · ' + m.hol.length : ''}</button>${infoEl}</div>` : infoEl;
+    return dw(df('base', 'Fecha') + field('fld', 0, 'Cantidad', amt, true) + mid +
       lbl('Fecha resultante') + line('main', k.big, 40, ' data-copy'));
   },
   strip(m) {
     const top = seg('sub', [['diff', 'Diferencia'], ['add', 'Sumar o restar']], m.sub);
     const hol = `<button class="chip" data-act="hol">Festivos${m.hol.length ? ' · ' + m.hol.length : ''}</button>`;
     if (m.sub === 'diff') return top + `<div class="chips"><button class="chip${m.incEnd ? ' on' : ''}" data-act="inc" aria-pressed="${m.incEnd}">Incluir último día</button>${hol}</div>`;
-    return top + seg('unit', DUNITS, m.unit) + (m.unit === 'wd' ? `<div class="chips">${hol}</div>` : '');
+    return top + seg('unit', DUNITS, m.unit);
   },
   click(a, b, m) {
     if (a === 'sub') m.sub = b.dataset.v;
@@ -1354,13 +1355,18 @@ function checkShort() {
 }
 function layout(stripChanged) {
   checkShort();
-  // Se mide el cuerpo, no la ventana: así el teclado se calcula con el alto que de verdad ocupa la app
-  const bd = document.body, vw = bd.clientWidth || window.innerWidth, vh = bd.clientHeight || window.innerHeight;
+  // Se mide el cuerpo y el viewport visible: así el teclado nunca se sale ni se corta bajo la barra de Safari
+  const bd = document.body, vw = bd.clientWidth || window.innerWidth;
+  const vv = window.visualViewport, vhRaw = bd.clientHeight || window.innerHeight;
+  const vh = (vv && vv.scale <= 1.01 && (!document.activeElement || document.activeElement.tagName !== 'INPUT'))
+    ? Math.min(vhRaw, vv.height) : Math.min(vhRaw, window.innerHeight);
   const nl = vw > vh && vh < 600;
   if (nl !== land) { land = nl; root.classList.toggle('land', land); metrics = null; }
+  const mdDef = V[S.mode].minDisp;
+  const mdVal = typeof mdDef === 'function' ? mdDef(S.m[S.mode]) : (mdDef || 120);
   // En horizontal, los modos con mucha información van en dos columnas: resultados a la izquierda,
   // controles y teclado a la derecha. Apilados no cabían (en Fechas quedaban 46 px para los resultados).
-  const sp = land && (V[S.mode].minDisp || 0) >= 150;
+  const sp = land && mdVal >= 145;
   if (sp !== split) { split = sp; root.classList.toggle('split', split); metrics = null; }
   if (!metrics || !lastLay) { measure(); stripChanged = true; }
   // Pantallas bajas en vertical (iPhone SE en Safari, teléfonos pequeños): márgenes y filas más compactos
@@ -1377,18 +1383,25 @@ function layout(stripChanged) {
   if (stripChanged) stripH = lastStrip ? strip.offsetHeight : 0;
   let kw, kh, gap, rg, sw, shh, sg;
   if (!land) {
-    // Las teclas ocupan siempre todo el ancho. Si falta altura se achatan (cápsulas) y las filas
-    // se juntan, en vez de encogerse como círculos pequeños y empujar el contenido a un scroll.
-    gap = Math.round(Math.max(9, Math.min(W * 0.03, 14)));
+    // Las teclas ocupan todo el ancho y priorizan mantenerse redondas; solo se compactan si falta altura real.
+    gap = Math.round(Math.max(8, Math.min(W * 0.03, 13)));
     kw = Math.min((W - 3 * gap) / 4, 100);
-    const free = Hh - topH - stripH - (V[S.mode].minDisp || 130) * (tight ? 0.85 : 1) - padB;
-    const rowsH = (r, s) => on ? (free - 4 * r - 4 * s) / (5 + 4 * 0.56) : (free - 4 * r) / 5;
+    const free = Hh - topH - stripH - mdVal * (tight ? 0.85 : 1) - padB;
+    const rowsH = (r, s) => on ? (free - 4 * r - 4 * s) / (5 + 4 * 0.54) : (free - 4 * r) / 5;
     rg = gap; sg = Math.round(gap * 0.7);
     kh = rowsH(rg, sg);
-    if (kh < kw) { rg = sg = Math.max(6, Math.round(gap * 0.6)); kh = rowsH(rg, sg); }
-    // 44 pt: tamaño táctil mínimo de iOS (solo en pantallas de 4", como el primer iPhone SE, se baja a 39)
-    kh = Math.max(Hh < 560 ? 39 : 44, Math.min(kh, kw));
-    sw = kw; shh = Math.max(28, Math.min(kh * 0.56, 52));
+    if (kh < kw) { rg = sg = Math.max(6, Math.round(gap * 0.65)); kh = rowsH(rg, sg); }
+    // 44 pt: tamaño táctil mínimo de iOS (solo en pantallas de 4", como el primer iPhone SE, se baja a 40)
+    kh = Math.max(Hh < 560 ? 40 : 44, Math.min(kh, kw));
+    sw = kw; shh = Math.max(30, Math.min(kh * 0.54, 48));
+    // Seguro anti-desborde: el teclado nunca puede rebasar la pantalla ni empujar el contenido fuera
+    const maxPad = Hh - topH - stripH - padB - 68;
+    const curPad = 5 * kh + 4 * rg + (on ? 4 * shh + 4 * sg : 0);
+    if (curPad > maxPad && maxPad > 160) {
+      const kScale = (maxPad - 4 * rg - (on ? 4 * sg : 0)) / (5 * kh + (on ? 4 * shh : 0));
+      kh = Math.max(36, kh * kScale);
+      if (on) shh = Math.max(26, shh * kScale);
+    }
   } else {
     gap = rg = 8; sg = 8;
     if (split) {
@@ -1436,26 +1449,32 @@ function fitAll() {
     if (sw > w + 1) el.style.fontSize = Math.max(14, Math.floor(mx[i] * w / sw * 0.98)) + 'px';
     if (el.classList.contains('expr')) el.scrollLeft = 1e6;
   });
-  // Alto: si el contenido no cabe, se reducen las cifras grandes. La pantalla nunca hace scroll.
+  // Alto: si el contenido no cabe, se reducen las cifras grandes y valores de campo. La pantalla nunca hace scroll.
   const big = els.filter(el => el.classList.contains('main') || el.classList.contains('big'));
-  for (let it = 0; it < 3; it++) {
+  const vals = els.filter(el => el.classList.contains('val'));
+  for (let it = 0; it < 4; it++) {
     const over = disp.scrollHeight - disp.clientHeight;
     if (over <= 0) break;
-    const hs = big.reduce((s, el) => s + el.offsetHeight, 0);
+    const pool = it < 2 ? big : [...big, ...vals];
+    const hs = pool.reduce((s, el) => s + el.offsetHeight, 0);
     if (!hs) break;
     const f = Math.max(0.4, (hs - over - 1) / hs);
     let ch = false;
-    big.forEach(el => { const fs = parseFloat(el.style.fontSize), n = Math.max(20, Math.floor(fs * f)); if (n < fs) { el.style.fontSize = n + 'px'; ch = true; } });
+    pool.forEach(el => {
+      const minFs = el.classList.contains('val') ? 16 : 20;
+      const fs = parseFloat(el.style.fontSize), n = Math.max(minFs, Math.floor(fs * f));
+      if (n < fs) { el.style.fontSize = n + 'px'; ch = true; }
+    });
     if (!ch) break;
   }
 }
 let rzT = 0;
-window.addEventListener('resize', () => { cancelAnimationFrame(rzT); rzT = requestAnimationFrame(() => { lastLay = ''; render(); }); });
 // iOS corrige el alto de la app instalada un momento después de abrirla: se vuelve a medir
 const relayout = () => { lastLay = ''; metrics = null; render(); };
+window.addEventListener('resize', () => { cancelAnimationFrame(rzT); rzT = requestAnimationFrame(relayout); });
 if (window.visualViewport) visualViewport.addEventListener('resize', () => { cancelAnimationFrame(rzT); rzT = requestAnimationFrame(relayout); });
 window.addEventListener('pageshow', () => { relayout(); setTimeout(relayout, 600); setTimeout(relayout, 1500); });
-window.addEventListener('orientationchange', () => setTimeout(() => { lastLay = ''; render(); }, 250));
+window.addEventListener('orientationchange', () => setTimeout(relayout, 250));
 
 /* ================= Interacción en la pantalla ================= */
 function onUi(ev) {
@@ -1645,7 +1664,7 @@ function histSheet() {
       }
       sheetHTML(draw());
     }
-  }, 'tall');
+  }, H.length > 3 ? 'tall' : '');
 }
 
 function rateSheet() {
@@ -1696,7 +1715,7 @@ function holSheet() {
       else if (a.startsWith('del:')) m.hol = m.hol.filter(x => x !== a.slice(4));
       save(); render(); sheetHTML(draw());
     }
-  }, 'tall');
+  });
 }
 
 /* ================= Modo, tema, mensajes, háptica ================= */

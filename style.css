@@ -18,7 +18,7 @@
   --seg-sheet: #111113;
   --line: rgba(255,255,255,.12);
   --press: brightness(1.45);
-  --top-off: 14px;
+  --top-off: 4px;
   --side: 16px;     /* margen lateral: teclado, controles y barra superior */
   --gap: 14px; --rgap: 14px; --kw: 80px; --kh: 80px; --kf: 80px; --sw: 80px; --sh: 44px; --sgap: 10px;
   color-scheme: dark;
@@ -43,9 +43,8 @@ html, body { height: 100%; margin: 0; background: var(--bg); color: var(--ink); 
 body {
   font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Helvetica Neue", "Segoe UI", Roboto, system-ui, sans-serif;
   display: flex; flex-direction: column; overflow: hidden;
-  /* Fijo a los cuatro bordes: en la app instalada en iPhone, 100dvh no cuenta la barra de estado y dejaba un hueco abajo */
-  /* Fijo arriba; el teclado se calcula con el alto real del cuerpo */
-  position: fixed; top: 0; left: 0; right: 0; height: 100%;
+  /* Fijo a los cuatro bordes del viewport visible (Safari con barra y app instalada en iPhone) */
+  position: fixed; inset: 0;
   padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
   -webkit-user-select: none; user-select: none; -webkit-touch-callout: none;
   touch-action: manipulation; overscroll-behavior: none; -webkit-text-size-adjust: 100%;
@@ -53,18 +52,18 @@ body {
 /* App instalada en iOS 26: la vista termina una barra de estado antes del borde (error de WebKit) y esa
    franja, donde está el indicador de inicio, no se puede pintar. No se reserva otra vez su espacio abajo. */
 :root.short body { padding-bottom: 0; }
-:root.short #pad { padding-bottom: 12px; }
+:root.short #pad { padding-bottom: 10px; }
 :root.short .sheet { padding-bottom: 10px; }
 /* La barra de estado ya deja aire arriba: la barra superior sube un poco y el espacio pasa al contenido */
-:root.short { --top-off: 4px; }
+:root.short { --top-off: 2px; }
 button { font: inherit; color: inherit; background: none; border: 0; padding: 0; margin: 0; cursor: pointer; }
 button:focus { outline: none; }
 button:focus-visible, input:focus-visible { outline: 2px solid var(--op); outline-offset: 2px; }
 svg.i { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; flex: none; }
 sup { font-size: max(12px, .68em); line-height: 0; }
 
-/* Zona superior: separada del borde para que el degradado de la barra de estado del sistema no tape los botones */
-#top { flex: none; height: 48px; margin-top: var(--top-off); display: flex; align-items: center; justify-content: space-between; padding: 0 calc(var(--side) - 6px); }
+/* Zona superior: separada ligeramente del borde para no chocar con la barra de estado */
+#top { flex: none; height: 44px; margin-top: var(--top-off); display: flex; align-items: center; justify-content: space-between; padding: 0 calc(var(--side) - 6px); }
 :root.land #top { margin-top: 0; }
 .ibtn { width: 44px; height: 44px; display: grid; place-items: center; border-radius: 22px; color: var(--acc); }
 .ibtn.sm { width: 44px; height: 44px; color: var(--mute); }
@@ -89,68 +88,71 @@ sup { font-size: max(12px, .68em); line-height: 0; }
 .exrow { display: flex; align-items: baseline; gap: 10px; }
 .exrow .ln { flex: 1; }
 .ind { color: var(--mute); font-size: 14px; }
-.lbl { color: var(--mute); font-size: 15px; text-align: right; margin-top: 10px; }
-.info { display: flex; justify-content: flex-end; gap: 10px; color: var(--mute); font-size: 16px; line-height: 1.5; font-variant-numeric: tabular-nums; }
+.lbl { color: var(--mute); font-size: 14px; text-align: right; margin-top: 6px; }
+.info { display: flex; justify-content: flex-end; gap: 10px; color: var(--mute); font-size: 15px; line-height: 1.38; font-variant-numeric: tabular-nums; }
 .info b { font-weight: 400; color: var(--ink); opacity: .82; }
 .info.warn { color: var(--acc); }
-.fmts { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 4px 2px; margin-top: 6px; }
-.fmts button { font-size: 14px; color: var(--mute); padding: 6px 9px; border-radius: 14px; }
+.inforow { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 2px; }
+.fmts { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 4px 2px; margin-top: 4px; }
+.fmts button { font-size: 14px; color: var(--mute); padding: 5px 9px; border-radius: 14px; }
 .fmts button.on { color: var(--ink); background: var(--soft2); }
 
 /* Filas de campo (IVA, porcentajes, fechas) */
-.frow { position: relative; display: flex; justify-content: space-between; align-items: baseline; gap: 14px; width: 100%; padding: 7px 0; color: var(--mute); text-align: left; }
+.frow { position: relative; display: flex; justify-content: space-between; align-items: baseline; gap: 14px; width: 100%; padding: 5px 0; color: var(--mute); text-align: left; }
 .frow .lab { font-size: 15px; flex: none; max-width: 48%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.frow .val { flex: 1; font-size: 24px; font-weight: 300; color: var(--mute); font-variant-numeric: tabular-nums; }
+.frow .val { flex: 1; font-size: 22px; font-weight: 300; color: var(--mute); font-variant-numeric: tabular-nums; }
 .frow.on .lab { color: var(--acc); }
 .frow.on .val { color: var(--ink); }
 .frow input[type=date] { position: absolute; inset: 0; width: 100%; height: 100%; opacity: .011; font-size: 16px; border: 0; background: transparent; color: transparent; -webkit-appearance: none; appearance: none; }
 .frow.date .val { color: var(--ink); }
 
 /* Conversores */
-.crow { display: flex; flex-direction: column; padding: 2px 0; }
+.crow { display: flex; flex-direction: column; padding: 1px 0; }
 .ch { display: flex; align-items: center; gap: 8px; }
-.uchip { display: flex; align-items: center; gap: 4px; color: var(--mute); font-size: 16px; height: 36px; padding: 0 10px; margin-left: -10px; border-radius: 18px; max-width: 70%; white-space: nowrap; overflow: hidden; }
+.uchip { display: flex; align-items: center; gap: 4px; color: var(--mute); font-size: 16px; height: 32px; padding: 0 10px; margin-left: -10px; border-radius: 16px; max-width: 70%; white-space: nowrap; overflow: hidden; }
 .uchip svg.i { width: 14px; height: 14px; stroke-width: 2; }
 .uchip:active { background: var(--soft); }
 .crow.on .uchip { color: var(--acc); }
 .usub { color: var(--mute); font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .crow:not(.on) .big { color: var(--mute); }
-.swaprow { display: flex; align-items: center; gap: 10px; margin: 2px 0; }
+.swaprow { display: flex; align-items: center; gap: 10px; margin: 1px 0; }
 .swaprow::after { content: ""; flex: 1; height: .5px; background: var(--line); }
-.swap { width: 36px; height: 36px; border-radius: 18px; display: grid; place-items: center; background: var(--soft); color: var(--acc); }
-.swap svg.i { width: 18px; height: 18px; }
+.swap { width: 32px; height: 32px; border-radius: 16px; display: grid; place-items: center; background: var(--soft); color: var(--acc); }
+.swap svg.i { width: 17px; height: 17px; }
 
 /* Franja de controles contextuales */
-#strip { flex: none; padding: 0 var(--side) 12px; display: flex; flex-direction: column; gap: 8px; }
+#strip { flex: none; padding: 0 var(--side) 10px; display: flex; flex-direction: column; gap: 6px; }
 #strip:empty { display: none; }
 .seg { display: flex; background: var(--soft); border-radius: 10px; padding: 2px; gap: 2px; }
-.seg button { flex: 1; height: 34px; border-radius: 8px; font-size: 14px; color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding: 0 4px; }
+.seg button { flex: 1 1 auto; height: 32px; border-radius: 8px; font-size: 14px; color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding: 0 6px; }
 .seg button.on { background: var(--fn); color: var(--fn-ink); font-weight: 500; }
 .seg.sm button { height: 32px; font-size: 13px; }
+.seg.many button { font-size: 13px; padding: 0 4px; }
 .sheet .seg { background: var(--seg-sheet); }
 .chips { display: flex; gap: 8px; flex-wrap: wrap; }
 .chips.scroll { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; padding: 0 16px 10px; }
 .chips.scroll::-webkit-scrollbar { display: none; }
-.chip { height: 34px; padding: 0 13px; border-radius: 17px; background: var(--soft); font-size: 14px; display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; flex: none; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+.chip { height: 32px; padding: 0 12px; border-radius: 16px; background: var(--soft); font-size: 14px; display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; flex: none; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+.chip.sm { height: 28px; padding: 0 11px; border-radius: 14px; font-size: 13px; }
 .chip svg.i { width: 14px; height: 14px; stroke-width: 2; }
 .chip.on { background: var(--fn); color: var(--fn-ink); }
 .chip.warn { color: var(--acc); }
-.chip.wide { justify-content: center; width: 100%; color: var(--mute); }
+.chip.wide { justify-content: center; width: 100%; color: var(--mute); font-size: 13px; }
 .units { display: grid; grid-template-columns: repeat(4, minmax(0,1fr)); gap: var(--gap); }
-.pill { height: 36px; border-radius: 18px; background: var(--soft2); font-size: 16px; font-weight: 500; }
+.pill { height: 34px; border-radius: 17px; background: var(--soft2); font-size: 16px; font-weight: 500; }
 .pill:active, .chip:active, .seg button:active { filter: var(--press); }
 
 /* Teclado */
-#pad { flex: none; touch-action: none; display: flex; flex-direction: column; align-items: center; gap: var(--sgap); padding: 0 var(--side) max(4px, calc(14px - env(safe-area-inset-bottom))); }
+#pad { flex: none; touch-action: none; display: flex; flex-direction: column; align-items: center; gap: var(--sgap); padding: 0 var(--side) max(4px, calc(12px - env(safe-area-inset-bottom))); }
 :root.land .expr { font-size: 18px; }
 /* Vertical en pantallas bajas */
-:root.tight #top { height: 44px; margin-top: 4px; }
+:root.tight #top { height: 42px; margin-top: 2px; }
 :root.tight #pad { padding-bottom: max(4px, calc(8px - env(safe-area-inset-bottom))); }
-:root.tight #strip { gap: 6px; padding-bottom: 8px; }
+:root.tight #strip { gap: 5px; padding-bottom: 8px; }
 :root.tight .seg button, :root.tight .chip { height: 28px; }
 :root.tight .frow { padding: 3px 0; }
-:root.tight .info { line-height: 1.3; }
-:root.tight .lbl { margin-top: 4px; }
+:root.tight .info { line-height: 1.28; font-size: 14px; }
+:root.tight .lbl { margin-top: 3px; }
 :root.tight .expr { font-size: 20px; }
 :root.tight .uchip { height: 28px; }
 :root.tight .swap { width: 28px; height: 28px; }
