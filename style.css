@@ -206,13 +206,13 @@ sup { font-size: max(12px, .68em); line-height: 0; }
 .sh-foot { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 12px 18px 4px; font-size: 15px; color: var(--mute); }
 .sh-foot .seg { flex: 0 1 230px; }
 .srch { flex: none; padding: 0 16px 8px; }
-.srch input, .pad input { width: 100%; height: 38px; border-radius: 10px; border: 0; background: var(--soft2); color: var(--ink); font: inherit; font-size: 16px; padding: 0 12px; -webkit-user-select: text; user-select: text; }
+.srch input, .pad input { width: 100%; height: 44px; border-radius: 10px; border: 0; background: var(--soft2); color: var(--ink); font: inherit; font-size: 16px; padding: 0 12px; -webkit-user-select: text; user-select: text; }
 .pad { padding: 4px 18px 8px; display: flex; flex-direction: column; gap: 12px; font-size: 16px; }
 .rline { display: flex; align-items: center; gap: 10px; white-space: nowrap; }
 .rline input { flex: 1; text-align: right; }
 .btns { display: flex; flex-wrap: wrap; gap: 8px; }
 .btn { min-height: 44px; padding: 0 16px; border-radius: 22px; background: var(--soft2); font-size: 15px; }
-.btn.op { background: var(--op); color: #fff; }
+.btn.op { background: var(--acc); color: #fff; }
 .btn:active { filter: var(--press); }
 .note { margin: 0; color: var(--mute); font-size: 13px; line-height: 1.45; }
 .hlist { list-style: none; margin: 0; padding: 0; }
